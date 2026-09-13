@@ -43,6 +43,22 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 
 ---
 
+## Screenshots & Visual Preview
+
+| Arabic Dashboard (RTL) | English Dashboard (LTR) |
+| :---: | :---: |
+| ![Arabic Dashboard](screenshots/01_dashboard_desktop_arabic.png) | ![English Dashboard](screenshots/02_dashboard_desktop_english.png) |
+
+| Mobile Arabic View | Mobile English View |
+| :---: | :---: |
+| <img src="screenshots/03_dashboard_mobile_arabic.png" width="300" alt="Mobile Arabic View" /> | <img src="screenshots/04_dashboard_mobile_english.png" width="300" alt="Mobile English View" /> |
+
+| Explainable Local AI Insights | Apple Minimalist Sign In |
+| :---: | :---: |
+| ![AI Insights](screenshots/05_ai_financial_insights.png) | ![Sign In Screen](screenshots/06_apple_signin_screen.png) |
+
+---
+
 ## Architecture
 
 ```mermaid
