@@ -1,0 +1,137 @@
+# Smart Wealth | الذكاء المالي
+
+[![Tests](https://github.com/yamen/smart-wealth/actions/workflows/tests.yml/badge.svg)](https://github.com/yamen/smart-wealth/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)
+![Framework](https://img.shields.io/badge/framework-Flask%203.1-black.svg)
+![UI](https://img.shields.io/badge/design-Apple%20Human%20Interface-0071e3.svg)
+![Bilingual](https://img.shields.io/badge/i18n-Arabic%20(RTL)%20%7C%20English%20(LTR)-success.svg)
+![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)
+
+A full-stack, production-grade personal finance dashboard engineered with **Flask**, **SQLite**, and an **Apple-inspired Human Interface Design system**. Features complete **bilingual parity (Arabic RTL & English LTR)**, local privacy-first machine learning models, bank statement imports with preview validation, automated categorization, and responsive mobile-first views.
+
+> **Portfolio Project:** Designed for personal wealth tracking. Mock Open Banking endpoints demonstrate secure consent-scoped financial data APIs without connecting to live banking institutions.
+
+---
+
+## Highlights & Key Features
+
+### 🎨 Apple Human Interface Design & Mobile Responsiveness
+- **Tactile Glassmorphism**: Translucent frosted-glass headers (`backdrop-filter: blur(20px)`), subtle borders, soft pastels, and refined light-mode depth.
+- **Bilingual RTL / LTR Parity**: Seamless instant language switching between Arabic (with Tajawal typography) and English (San Francisco display typography) with persistent session state.
+- **Mobile Native Feel**: Dynamic 2-row navigation with a horizontal swipeable tab bar, zero horizontal overflow (`max-width: 100vw`), and responsive stacked touch targets.
+- **Progressive Disclosure Ledger**: Recent transactions list displays the 8 most recent entries by default, with smooth Apple-style expand/collapse toggling and momentum scrolling.
+- **Interactive Analytics**: Proportional category doughnut charts powered by Chart.js with animated segments and tabular currency figures (`font-variant-numeric: tabular-nums`).
+
+### 🔒 Enterprise-Grade Security & Reliability
+- **OWASP-Hardened**: CSRF token validation on all state-changing endpoints, HTTP-only SameSite cookies, session rotation on login, and strict user-scoped query isolation.
+- **Zero Raw Secrets**: Enforced environment configuration with random fallback tokens and `.gitignore` hygiene preventing data leaks.
+- **Parameterized SQL**: 100% prepared SQLite queries guarded against SQL injection vulnerabilities.
+- **Container Hardening**: Multi-stage production Docker container running Gunicorn with a non-root `app` user, Docker health checks, and persistent named volume storage.
+
+### 🧠 Private, Local Machine Learning
+- **Zero Third-Party Data Leakage**: All ML and statistical modeling executes 100% locally on the user's machine.
+- **Naive Bayes Categorization**: Compares keyword rule classification against a probabilistic Naive Bayes classifier evaluated via an 80/20 train/test split.
+- **Linear Expense Forecasting**: Projects upcoming month expenses based on historical spending velocity.
+- **Explainable Anomaly Detection**: Flags unusual transactions using localized z-score statistical variance with clear explanation factors.
+
+### 💼 Comprehensive Wealth Operations
+- **Multi-Account Tracking**: Checking, savings, and cash portfolios with automatic balance updates.
+- **Budgeting & Visual Alerts**: Monthly spending limits with dynamic color-coded threshold warnings (`Good`, `Warning`, `Danger`).
+- **Savings Goals & Milestone History**: Target deadlines, contribution histories, and animated progress bars.
+- **Statement CSV Import**: 2-stage upload with interactive validation, duplicate detection, invalid row flagging, and idempotent batch confirmation.
+- **Printable Monthly Reports**: Print-optimized CSS layout for tax preparation and monthly audits.
+
+---
+
+## Architecture
+
+```mermaid
+graph TD
+    User([User Device - Mobile / Desktop]) -->|Bilingual RTL / LTR| WebApp[Apple Human Interface UI]
+    WebApp -->|CSRF & Session Hardening| AppRoutes[Flask Application Layer]
+    AppRoutes --> Auth[Authentication & User Isolation]
+    AppRoutes --> FinanceSvc[Financial Calculations & Budget Engine]
+    AppRoutes --> ImportSvc[CSV Validation & Batch Engine]
+    AppRoutes --> LocalML[Local ML Engine: Naive Bayes, Z-Score, Forecast]
+    AppRoutes --> DB[(SQLite Database Layer + Migrations)]
+```
+
+The application uses additive schema upgrades in `database.py`, so starting a newer version preserves existing SQLite data.
+
+## Run locally
+
+```sh
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python app.py
+```
+
+Open `http://127.0.0.1:5001`.
+
+For local HTTP development, keep `SESSION_COOKIE_SECURE=false`. Set it to `true` in an HTTPS deployment.
+
+## Run with Docker
+
+1. Create `.env` from `.env.example` and replace `SECRET_KEY` with a long random value.
+2. Build and start the service:
+
+```sh
+docker compose up --build
+```
+
+Open `http://127.0.0.1:5001`. The named `smart-wealth-data` volume stores `finance.db` outside the container lifecycle. The production container uses Gunicorn, a non-root user, secure cookies, and `/health` for health checks.
+
+To stop the container without deleting financial data:
+
+```sh
+docker compose down
+```
+
+## CSV import format
+
+Upload UTF-8 CSV files of up to 512 KB and 1,000 transaction rows.
+
+```csv
+Date,Description,Amount,External ID
+2026-09-01,Salary,8500,salary-sep-2026
+2026-09-02,Coffee shop,-18.50,card-0001
+```
+
+`Date`, `Description`, and `Amount` are required. `External ID` is optional but recommended. Without it, duplicate detection uses date, description, and amount. Invalid and duplicate rows are visible in the preview and skipped when the batch is confirmed.
+
+## AI insights and privacy
+
+AI analysis runs locally in Python using only the signed-in user's saved transactions. No finance data is sent to an external AI provider.
+
+- Classifier evaluation requires at least five categorized transactions from two categories.
+- Forecasting requires expense data from two months.
+- Anomaly detection requires at least five expenses.
+
+The model metrics are a deterministic 80/20 holdout comparison and should be interpreted as an educational indicator, not as a production model-quality guarantee.
+
+## Testing and CI
+
+```sh
+python -m unittest discover -s tests -v
+python -m compileall -q app.py database.py ml.py tests
+```
+
+Tests use a temporary database and do not modify `finance.db`. GitHub Actions runs both commands on Python 3.12 and 3.13 for pushes to `main` and pull requests; see `.github/workflows/tests.yml`.
+
+## Deployment checklist
+
+- Set a unique, secret `SECRET_KEY` through your hosting platform's secret manager.
+- Deploy behind HTTPS and set `SESSION_COOKIE_SECURE=true`.
+- Mount persistent storage at `/data` for the SQLite database when using the supplied container.
+- Configure a health check against `GET /health`.
+- Back up the persistent database volume before upgrades.
+
+### PostgreSQL migration status
+
+The current release intentionally runs on SQLite. A real PostgreSQL migration remains a separate, required engineering task because `database.py` uses SQLite connections, PRAGMA settings, SQLite date functions, and SQLite-specific migration syntax. Before a multi-instance deployment, replace this layer with a database-agnostic ORM or PostgreSQL adapter, add migration tooling, and run the full test suite against PostgreSQL. This limitation is documented explicitly to avoid presenting untested database support as production-ready.
+
+## Technology
+
+Python, Flask, SQLite, Jinja, JavaScript, Chart.js, Werkzeug, python-dotenv, Gunicorn, Docker, Docker Compose, and GitHub Actions.

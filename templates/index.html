@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Wealth | لوحة التحكم</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Component Specific Layout Tweaks */
+        .dashboard-container {
+            width: min(1260px, calc(100% - 40px));
+            margin: 0 auto;
+            padding: 24px 0 60px;
+        }
+        @media (max-width: 640px) {
+            .dashboard-container {
+                width: min(100% - 24px, 1260px);
+                padding: 16px 0 40px;
+            }
+        }
+        .action-chip-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: var(--radius-pill);
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            border: 1px solid var(--apple-border);
+            background: white;
+            color: var(--apple-label);
+            transition: all var(--transition-fast);
+        }
+        .action-chip-btn:hover {
+            background: var(--apple-inset);
+            border-color: rgba(0,0,0,0.12);
+            transform: translateY(-1px);
+        }
+        .action-chip-btn.primary {
+            background: var(--apple-blue);
+            color: white;
+            border-color: var(--apple-blue);
+            box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
+        }
+        .action-chip-btn.primary:hover {
+            background: var(--apple-blue-hover);
+        }
+        .action-chip-btn svg {
+            width: 15px;
+            height: 15px;
+        }
+        .card-title-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .card-title-row h2 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--apple-label);
+        }
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: var(--radius-pill);
+            font-size: 0.74rem;
+            font-weight: 700;
+        }
+        .status-chip.good {
+            background: var(--apple-green-soft);
+            color: var(--apple-green-text);
+        }
+        .status-chip.warning {
+            background: var(--apple-orange-soft);
+            color: var(--apple-orange-text);
+        }
+        .status-chip.danger {
+            background: var(--apple-red-soft);
+            color: var(--apple-red-text);
+        }
+        .stat-sub {
+            font-size: 0.82rem;
+            color: var(--apple-label-secondary);
+            margin-top: 4px;
+        }
+        .category-legend-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+            justify-content: center;
+        }
+        .category-legend-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: var(--apple-inset);
+            border-radius: var(--radius-pill);
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--apple-label-secondary);
+        }
+        .category-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .budget-progress-track {
+            height: 8px;
+            background: var(--apple-inset);
+            border-radius: var(--radius-pill);
+            overflow: hidden;
+            margin: 8px 0;
+        }
+        .budget-progress-fill {
+            height: 100%;
+            border-radius: var(--radius-pill);
+            background: linear-gradient(90deg, #0071e3, #34c759);
+            transition: width 0.5s var(--ease-spring);
+        }
+        .budget-progress-fill.over {
+            background: linear-gradient(90deg, #ff9500, #ff3b30);
+        }
+        .compact-accordion {
+            border-top: 1px solid var(--apple-divider);
+            margin-top: 8px;
+            padding-top: 8px;
+        }
+        .compact-accordion summary {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--apple-blue);
+            cursor: pointer;
+            list-style: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 4px;
+            border-radius: var(--radius-xs);
+        }
+        .compact-accordion summary::-webkit-details-marker {
+            display: none;
+        }
+        .compact-accordion summary:hover {
+            background: var(--apple-blue-soft);
+        }
+        .compact-grid-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+            background: var(--apple-inset);
+            padding: 12px;
+            border-radius: var(--radius-md);
+        }
+        .compact-grid-form .full-col {
+            grid-column: span 2;
+        }
+        .compact-grid-form label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--apple-label-secondary);
+            margin-bottom: 3px;
+            display: block;
+        }
+        .compact-grid-form input, .compact-grid-form select {
+            padding: 7px 10px;
+            font-size: 0.85rem;
+        }
+        .empty-illustration {
+            text-align: center;
+            padding: 36px 16px;
+            color: var(--apple-label-secondary);
+        }
+        .empty-illustration svg {
+            width: 48px;
+            height: 48px;
+            color: var(--apple-label-quaternary);
+            margin-bottom: 10px;
+        }
+        .empty-illustration p {
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <!-- Translucent Frosted Glass Navbar -->
+    <header class="apple-navbar">
+        <div class="apple-navbar-inner">
+            <div class="apple-navbar-top-row">
+                <a href="{{ url_for('dashboard') }}" class="apple-brand" aria-label="الصفحة الرئيسية لـ Smart Wealth">
+                    <div class="apple-brand-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+                            <line x1="2" y1="10" x2="22" y2="10"></line>
+                            <circle cx="6" cy="15" r="1.5"></circle>
+                        </svg>
+                    </div>
+                    <span>Smart Wealth</span>
+                </a>
+                <div class="apple-nav-actions">
+                    <form action="{{ url_for('set_language', language='en') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">English</button>
+                    </form>
+                    <button id="syncBtn" class="apple-btn apple-btn-tinted apple-btn-sm" type="button" onclick="syncWithBank()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                        </svg>
+                        <span>إضافة البيانات التجريبية</span>
+                    </button>
+                    <form action="{{ url_for('logout') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">تسجيل الخروج</button>
+                    </form>
+                </div>
+            </div>
+            <nav class="apple-nav-group" aria-label="التنقل الرئيسي">
+                <a class="apple-nav-link active" href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">تحليلات الذكاء المالي</a>
+                <a class="apple-nav-link" href="{{ url_for('insights') }}">التحليلات المالية</a>
+                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">التقرير الشهري</a>
+                <a class="apple-nav-link" href="{{ url_for('export_csv') }}">تصدير ملف CSV</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+        <!-- Top Greeting Bar -->
+        <header class="dashboard-topbar">
+            <div>
+                <div class="dashboard-user-badge">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span>لوحة المتابعة الحية · {{ today }}</span>
+                </div>
+                <h1 class="apple-title-hero">مرحبًا {{ username }}، هذه نظرتك المالية</h1>
+                <p class="apple-muted">تابع أموالك، خطط لميزانيتك، وقرّب أهدافك خطوة بخطوة.</p>
+            </div>
+            <div class="quick-actions-bar">
+                <a href="#addTxSection" class="action-chip-btn primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span>معاملة جديدة</span>
+                </a>
+                <a href="#importSection" class="action-chip-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    <span>استيراد كشف</span>
+                </a>
+                <a href="{{ url_for('export_csv') }}" class="action-chip-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span>تصدير CSV</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="apple-flash-container" role="alert">
+                    {% for category, message in messages %}
+                        <div class="apple-flash {{ category }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Hero Financial Deck: 1.5fr Titanium Card + 1fr KPI Stack -->
+        <section class="dashboard-hero-grid" aria-label="نظرة شاملة على الرصيد والمؤشرات">
+            <!-- Hero Balance Card (Apple Card aesthetic) -->
+            <article class="hero-balance-card">
+                <div>
+                    <div class="hero-balance-meta">
+                        <span class="apple-sublabel" style="margin-bottom:0">إجمالي رصيدك الحالي</span>
+                        <span class="currency-tag">SAR · ريال سعودي</span>
+                    </div>
+                    <div class="hero-balance-amount">
+                        <span class="currency-val">{{ "%.2f"|format(balance) }}</span>
+                        <small>SAR</small>
+                    </div>
+                    <p class="apple-muted" style="font-size:0.86rem">يشمل جميع المعاملات المحفوظة والحسابات البنكية والنقدية.</p>
+                </div>
+
+                <!-- 3 Mini Breakdown Columns -->
+                <div class="hero-breakdown-row">
+                    <div class="hero-breakdown-item">
+                        <span class="hero-breakdown-label">دخل الشهر</span>
+                        <span class="hero-breakdown-val val-income">+{{ "%.2f"|format(monthly_summary.income) }} SAR</span>
+                    </div>
+                    <div class="hero-breakdown-item">
+                        <span class="hero-breakdown-label">مصروفات الشهر</span>
+                        <span class="hero-breakdown-val val-expense">-{{ "%.2f"|format(monthly_summary.expenses) }} SAR</span>
+                    </div>
+                    <div class="hero-breakdown-item">
+                        <span class="hero-breakdown-label">صافي الادخار</span>
+                        <span class="hero-breakdown-val {% if monthly_summary.net_savings < 0 %}val-expense{% else %}val-income{% endif %}">
+                            {{ "%.2f"|format(monthly_summary.net_savings) }} SAR
+                        </span>
+                    </div>
+                </div>
+            </article>
+
+            <!-- KPI Stack: Goal Progress & Monthly Cashflow -->
+            <div class="kpi-stack">
+                <!-- Savings Goal KPI Card -->
+                <article class="kpi-card">
+                    <div class="kpi-card-header">
+                        <div>
+                            <span class="kpi-card-title">هدف الادخار النشط</span>
+                            <h2 style="font-size:1.2rem; font-weight:700; margin-top:2px;" class="currency-val">
+                                {{ "%.0f"|format(goal) }} <span style="font-size:0.85rem; font-weight:500; color:var(--apple-label-secondary);">SAR</span>
+                            </h2>
+                        </div>
+                        <span class="apple-chip apple-chip-green">{{ "%.1f"|format(progress) }}% مكتمل</span>
+                    </div>
+                    <div>
+                        <div class="apple-progress-bar">
+                            <span class="apple-progress-fill" style="width: {{ progress }}%"></span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+                            <span class="stat-sub">استمر في الالتزام بأهدافك</span>
+                            <a href="#goalsSection" style="font-size:0.78rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">إدارة الأهداف ›</a>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Monthly Summary Card (Preserving Exact Test Text: ملخص هذا الشهر) -->
+                <article class="kpi-card" aria-labelledby="monthly-title">
+                    <div class="kpi-card-header">
+                        <div>
+                            <h2 id="monthly-title" style="font-size:1.15rem; font-weight:700; margin:0;">ملخص هذا الشهر</h2>
+                            <p class="stat-sub">من {{ month_start }} حتى نهاية الشهر.</p>
+                        </div>
+                        <span class="status-chip {% if monthly_summary.net_savings >= 0 %}good{% else %}danger{% endif %}">
+                            {% if monthly_summary.net_savings >= 0 %}وفر إيجابي{% else %}عجز شهري{% endif %}
+                        </span>
+                    </div>
+                    <div class="monthly-stats-grid">
+                        <div>
+                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">الدخل الشهري</div>
+                            <div class="val-income currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">{{ "%.2f"|format(monthly_summary.income) }}</div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">المصروفات الشهرية</div>
+                            <div class="val-expense currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">{{ "%.2f"|format(monthly_summary.expenses) }}</div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">صافي الادخار</div>
+                            <div class="{% if monthly_summary.net_savings < 0 %}val-expense{% else %}val-income{% endif %} currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">
+                                {{ "%.2f"|format(monthly_summary.net_savings) }}
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Visual Analytics & Budget Alerts Row -->
+        <section class="analytics-grid" aria-label="تحليلات المصروفات وتنبيهات الميزانية">
+            <!-- Expense Breakdown Chart Card -->
+            <article class="apple-card">
+                <div class="card-title-row">
+                    <div>
+                        <h2>توزيع مصروفاتك</h2>
+                        <span class="apple-muted" style="font-size:0.84rem;">تحليل النسب حسب التصنيفات المالية</span>
+                    </div>
+                    <a href="{{ url_for('insights') }}" style="font-size:0.82rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">عرض التحليلات الكاملة ›</a>
+                </div>
+                {% if chart_data %}
+                    <div class="chart-card-inner">
+                        <canvas id="expenseChart"></canvas>
+                        <div class="chart-center-stat">
+                            <span class="chart-center-label">إجمالي المصروف</span>
+                            <div class="chart-center-value currency-val" id="chartCenterTotal">{{ "%.0f"|format(monthly_summary.expenses) }}</div>
+                            <span style="font-size:0.7rem; color:var(--apple-label-secondary); font-weight:600;">SAR</span>
+                        </div>
+                    </div>
+                    <div class="category-legend-list" id="categoryLegend"></div>
+                {% else %}
+                    <div class="empty-illustration">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                        </svg>
+                        <p>لا توجد مصروفات مسجلة بعد.</p>
+                        <span class="stat-sub">أضف معاملة أو انقر على "إضافة البيانات التجريبية" في الأعلى لمشاهدة التوزيع البياني.</span>
+                    </div>
+                {% endif %}
+            </article>
+
+            <!-- Budget Alerts and Quick Insights Card -->
+            <article class="apple-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                    <div class="card-title-row">
+                        <div>
+                            <h2>تنبيهات الميزانية</h2>
+                            <span class="apple-muted" style="font-size:0.84rem;">مراقبة سريعة لسقف الصرف هذا الشهر</span>
+                        </div>
+                        <a href="#budgetsSection" style="font-size:0.82rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">ضبط الميزانيات ›</a>
+                    </div>
+                    {% if budget_warnings %}
+                        <ul class="warning-list" style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:10px;">
+                            {% for warning in budget_warnings %}
+                                <li class="{{ warning.level }}" style="display:flex; align-items:flex-start; gap:10px;">
+                                    <svg style="width:18px; height:18px; flex-shrink:0; margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                    </svg>
+                                    <div>
+                                        {% if warning.level == 'over' %}تجاوزت{% else %}اقتربت من حد{% endif %} ميزانية {{ category_labels.get(warning.category, warning.category) }} ({{ "%.0f"|format(warning.percent) }}%).
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <div style="background:var(--apple-green-soft); border:1px solid rgba(52, 199, 89, 0.2); padding:16px 18px; border-radius:var(--radius-md); display:flex; align-items:center; gap:12px; margin-top:12px;">
+                            <svg style="width:22px; height:22px; color:var(--apple-green-text); flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <div>
+                                <strong style="color:var(--apple-green-text); font-size:0.92rem; display:block;">جميع الميزانيات مستقرة</strong>
+                                <span style="font-size:0.84rem; color:var(--apple-label-secondary);">لا توجد تنبيهات ميزانية لهذا الشهر. أنت تسير ضمن الخطة المحددة.</span>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div style="margin-top:20px; padding-top:14px; border-top:1px solid var(--apple-divider); display:flex; justify-content:space-between; align-items:center;">
+                    <span class="apple-muted" style="font-size:0.82rem;">استكشف سيناريوهات الصرف المستقبلية</span>
+                    <a href="{{ url_for('ai_insights') }}" class="apple-btn apple-btn-secondary apple-btn-sm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        <span>ذكاء Smart Wealth</span>
+                    </a>
+                </div>
+            </article>
+        </section>
+
+        <!-- Main Hub: Left Transactions Ledger (60%) vs Right Operations Stack (40%) -->
+        <section class="dashboard-main-hub">
+            <!-- Left Column: Transactions Ledger -->
+            <article class="transactions-card" aria-labelledby="recent-title">
+                <div class="transactions-toolbar">
+                    <div>
+                        <h2 id="recent-title" style="font-size:1.2rem; font-weight:700; margin:0;">آخر المعاملات</h2>
+                        <span class="apple-muted" style="font-size:0.82rem;">{{ transactions|length }} معاملة مسجلة</span>
+                    </div>
+                    <div class="tx-controls-row">
+                        <!-- Segmented Filter Pills -->
+                        <div class="filter-pills" role="tablist" aria-label="تصفية نوع المعاملة">
+                            <button class="filter-pill active" id="filterAll" type="button" onclick="filterTransactions('all')">الكل</button>
+                            <button class="filter-pill" id="filterExpense" type="button" onclick="filterTransactions('expense')">مصروفات</button>
+                            <button class="filter-pill" id="filterIncome" type="button" onclick="filterTransactions('income')">دخل</button>
+                        </div>
+                        <!-- Search Bar -->
+                        <div class="search-field">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            <input type="text" id="txSearchInput" class="apple-input" placeholder="بحث في المعاملات..." oninput="searchTransactions(this.value)">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tx-scroll-viewport">
+                    <ul class="tx-list" id="transactionsList">
+                        {% for t in transactions %}
+                        <li class="tx-item" data-type="{{ t.type }}" data-desc="{{ t.description|lower }}" data-cat="{{ t.category|lower }}">
+                            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                                <!-- Semantic Vector SVG Icon per Category (No Emojis!) -->
+                                <div class="tx-cat-icon {% if 'Food' in t.category %}cat-food-icon{% elif 'Trans' in t.category %}cat-transport-icon{% elif 'Bill' in t.category %}cat-bills-icon{% elif 'Income' in t.category %}cat-income-icon{% elif 'Edu' in t.category %}cat-tech-icon{% else %}cat-other-icon{% endif %}">
+                                    {% if 'Food' in t.category %}
+                                        <!-- Coffee / Food Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+                                    {% elif 'Trans' in t.category %}
+                                        <!-- Transportation / Car Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                                    {% elif 'Bill' in t.category %}
+                                        <!-- Bills & Utilities / Lightning Bolt Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                    {% elif 'Income' in t.category %}
+                                        <!-- Income / Banknote Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
+                                    {% elif 'Edu' in t.category %}
+                                        <!-- Technology / Laptop Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="2" y1="20" x2="22" y2="20"></line></svg>
+                                    {% else %}
+                                        <!-- Shopping / Other Vector Icon -->
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                                    {% endif %}
+                                </div>
+
+                                <div class="tx-meta">
+                                    <span class="tx-desc" title="{{ t.description }}">{{ t.description }}</span>
+                                    <span class="tx-sub">
+                                        <span class="apple-chip apple-chip-neutral" style="padding:2px 7px; font-size:0.72rem;">{{ category_labels.get(t.category, t.category) }}</span>
+                                        <span>{{ t.transaction_date }}</span>
+                                        {% if t.account_name %}
+                                            <span>· {{ t.account_name }}</span>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
+                                <span class="tx-amount {% if t.amount > 0 %}val-income{% else %}val-expense{% endif %} currency-val">
+                                    {% if t.amount > 0 %}+{% endif %}{{ "%.2f"|format(t.amount) }} SAR
+                                </span>
+                                <form action="{{ url_for('delete_transaction', transaction_id=t.id) }}" method="POST" style="margin:0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="btn-delete-tx" type="submit" aria-label="حذف {{ t.description }}" title="حذف المعاملة">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </li>
+                        {% else %}
+                        <li class="empty-illustration" id="emptyTxMsg">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                <line x1="6" y1="8" x2="18" y2="8"></line>
+                                <line x1="6" y1="12" x2="18" y2="12"></line>
+                                <line x1="6" y1="16" x2="12" y2="16"></line>
+                            </svg>
+                            <p>لم تضف أي معاملات حتى الآن.</p>
+                            <span class="stat-sub">استخدم النموذج المقابل لتسجيل أول عملية مالية.</span>
+                        </li>
+                        {% endfor %}
+                        <li class="empty-illustration" id="noFilterTxMsg" style="display:none;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <p>لا توجد معاملات مطابقة للبحث أو التصفية.</p>
+                            <span class="stat-sub">جرّب تغيير كلمات البحث أو اختيار نوع معاملة آخر.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Progressive Disclosure / Pagination Bar -->
+                <div class="tx-pagination-bar" id="txPaginationBar" style="display:none;">
+                    <span class="tx-pagination-info" id="txPaginationInfo"></span>
+                    <button type="button" class="tx-expand-btn" id="txExpandBtn" onclick="toggleShowAllTransactions()">
+                        <span id="txExpandText">عرض جميع المعاملات</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </article>
+
+            <!-- Right Column: Operations Stack (Add Transaction & Bank Import) -->
+            <div class="operations-stack">
+                <!-- Add Transaction Card (Preserving Exact Test Text: إضافة معاملة مالية) -->
+                <article class="quick-add-card" id="addTxSection" aria-labelledby="transaction-title">
+                    <div style="margin-bottom:16px;">
+                        <h2 id="transaction-title" style="font-size:1.18rem; font-weight:700; margin:0;">إضافة معاملة مالية</h2>
+                        <p class="apple-muted" style="font-size:0.84rem; margin-top:2px;">أدخل دخلك بالموجب، والمصروف بالسالب مثل -50.</p>
+                    </div>
+
+                    <!-- Modern Segmented Pill Switch -->
+                    <div class="type-segmented-pill" role="group" aria-label="نوع العملية">
+                        <button type="button" id="segExpense" class="active expense" onclick="setTxType('expense')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            <span>مصروف (-)</span>
+                        </button>
+                        <button type="button" id="segIncome" onclick="setTxType('income')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            <span>دخل (+)</span>
+                        </button>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('dashboard') }}" id="txForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <div class="apple-field" style="margin-bottom:12px;">
+                            <label for="description">وصف العملية</label>
+                            <input id="description" class="apple-input" type="text" name="description" placeholder="مثال: قهوة، تسوق بقالة، أو راتب" required maxlength="120">
+                        </div>
+
+                        <div class="form-row-2col">
+                            <div class="apple-field">
+                                <label for="amount">المبلغ (SAR)</label>
+                                <input id="amount" class="apple-input currency-val" type="number" step="0.01" name="amount" placeholder="-50" required>
+                            </div>
+                            <div class="apple-field">
+                                <label for="transaction_date">تاريخ العملية</label>
+                                <input id="transaction_date" class="apple-input" type="date" name="transaction_date" value="{{ today }}" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row-2col" style="margin-bottom:18px;">
+                            <div class="apple-field">
+                                <label for="account_id">الحساب</label>
+                                <select id="account_id" class="apple-select" name="account_id">
+                                    <option value="">بدون حساب</option>
+                                    {% for account in accounts %}
+                                        <option value="{{ account.id }}">{{ account.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="apple-field">
+                                <label for="category">التصنيف</label>
+                                <select id="category" class="apple-select" name="category">
+                                    <option value="auto">تصنيف تلقائي ذكي</option>
+                                    {% for category in categories %}
+                                        <option value="{{ category }}">{{ category_labels[category] }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <button class="apple-btn apple-btn-primary" type="submit" style="width:100%;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            <span>حفظ المعاملة</span>
+                        </button>
+                    </form>
+                </article>
+
+                <!-- Bank Statement CSV Upload Card -->
+                <article class="quick-add-card" id="importSection" aria-labelledby="import-title">
+                    <div style="margin-bottom:14px;">
+                        <h2 id="import-title" style="font-size:1.15rem; font-weight:700; margin:0;">استيراد كشف حساب بنكي</h2>
+                        <p class="apple-muted" style="font-size:0.82rem; margin-top:2px;">ارفع ملف CSV يحتوي على الأعمدة: Date وDescription وAmount لمنع التكرار بدقة.</p>
+                    </div>
+
+                    <form action="{{ url_for('preview_csv_import') }}" method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="dropzone-box" id="csvDropzone">
+                            <input id="statement" class="dropzone-input-hidden" type="file" name="statement" accept=".csv,text/csv" required onchange="handleFileSelect(this)">
+                            <div class="dropzone-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            </div>
+                            <div style="font-size:0.9rem; font-weight:600; color:var(--apple-label);" id="dropzoneLabel">اسحب الملف هنا أو انقر للاختيار</div>
+                            <span class="stat-sub" style="display:block; margin-top:4px;">يدعم صيغة CSV بتشفير UTF-8 (حد أقصى 512KB)</span>
+                        </div>
+
+                        <button class="apple-btn apple-btn-secondary" type="submit" style="width:100%; margin-top:14px;">
+                            <span>مراجعة الاستيراد وتدقيق البيانات</span>
+                        </button>
+                    </form>
+                </article>
+            </div>
+        </section>
+
+        <!-- Financial Management Deck: Accounts, Budgets, Savings Goals -->
+        <section class="management-deck" aria-label="إدارة الحسابات والميزانيات والأهداف">
+            <!-- 1. Accounts Management Card -->
+            <article class="deck-card" id="accountsSection">
+                <div class="deck-card-header">
+                    <div>
+                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">حساباتك المالية</h2>
+                        <span class="stat-sub">إجمالي الحسابات: {{ accounts|length }}</span>
+                    </div>
+                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newAccountDrawer')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>حساب جديد</span>
+                    </button>
+                </div>
+
+                <!-- Add Account Drawer -->
+                <div id="newAccountDrawer" class="drawer-form" style="display:none;">
+                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">إضافة حساب مالي جديد</strong>
+                    <form action="{{ url_for('add_account') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="apple-field" style="margin-bottom:8px;">
+                            <label>اسم الحساب</label>
+                            <input class="apple-input" type="text" name="name" placeholder="مثال: الحساب الجاري أو الراجحي" required maxlength="60">
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+                            <div class="apple-field">
+                                <label>نوع الحساب</label>
+                                <select class="apple-select" name="account_type">
+                                    <option value="checking">جاري</option>
+                                    <option value="savings">ادخار</option>
+                                    <option value="cash">نقد</option>
+                                </select>
+                            </div>
+                            <div class="apple-field">
+                                <label>الرصيد الافتتاحي</label>
+                                <input class="apple-input currency-val" type="number" step="0.01" name="opening_balance" value="0">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">حفظ الحساب</button>
+                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newAccountDrawer')">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+
+                <ul class="apple-list">
+                    {% for account in accounts %}
+                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <div style="width:34px; height:34px; border-radius:var(--radius-sm); background:var(--apple-inset); display:flex; align-items:center; justify-content:center; color:var(--apple-blue);">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                                </div>
+                                <div>
+                                    <strong style="font-size:0.92rem; display:block;">{{ account.name }}</strong>
+                                    <span class="apple-chip apple-chip-neutral" style="padding:1px 6px; font-size:0.72rem;">{{ account_type_labels.get(account.account_type, account.account_type) }}</span>
+                                </div>
+                            </div>
+                            <strong class="currency-val" style="font-size:0.98rem;">{{ "%.2f"|format(account.balance) }} SAR</strong>
+                        </div>
+                        <details class="compact-accordion">
+                            <summary>تعديل أو حذف الحساب ›</summary>
+                            <form action="{{ url_for('update_account', account_id=account.id) }}" method="POST" class="compact-grid-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="full-col">
+                                    <label>اسم الحساب</label>
+                                    <input class="apple-input" type="text" name="name" value="{{ account.name }}" required maxlength="60">
+                                </div>
+                                <div>
+                                    <label>نوع الحساب</label>
+                                    <select class="apple-select" name="account_type">
+                                        {% for type in account_type_labels %}
+                                            <option value="{{ type }}" {% if account.account_type == type %}selected{% endif %}>{{ account_type_labels[type] }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>الرصيد الافتتاحي</label>
+                                    <input class="apple-input currency-val" type="number" step="0.01" name="opening_balance" value="{{ "%.2f"|format(account.opening_balance_cents / 100) }}" required>
+                                </div>
+                                <div class="full-col" style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                                    <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">حفظ التعديل</button>
+                                    <form action="{{ url_for('delete_account', account_id=account.id) }}" method="POST" style="margin:0;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">حذف</button>
+                                    </form>
+                                </div>
+                            </form>
+                        </details>
+                    </li>
+                    {% else %}
+                    <li class="empty-illustration" style="padding:20px 8px;">
+                        <p style="font-size:0.86rem;">أضف حسابك الأول لتنظيم معاملاتك بدقة.</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </article>
+
+            <!-- 2. Budgets Management Card (Preserving Exact Test Text: ميزانية هذا الشهر) -->
+            <article class="deck-card" id="budgetsSection">
+                <div class="deck-card-header">
+                    <div>
+                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">ميزانية هذا الشهر</h2>
+                        <span class="stat-sub">حدود الصرف المخططة</span>
+                    </div>
+                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newBudgetDrawer')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>ميزانية جديدة</span>
+                    </button>
+                </div>
+
+                <!-- Add Budget Drawer -->
+                <div id="newBudgetDrawer" class="drawer-form" style="display:none;">
+                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">تحديد سقف ميزانية تصنيف</strong>
+                    <form action="{{ url_for('save_budget') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="period_start" value="{{ month_start }}">
+                        <div class="apple-field" style="margin-bottom:8px;">
+                            <label>التصنيف</label>
+                            <select class="apple-select" name="category">
+                                {% for category in categories %}
+                                    <option value="{{ category }}">{{ category_labels[category] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="apple-field" style="margin-bottom:12px;">
+                            <label>الحد الشهري (SAR)</label>
+                            <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="amount" placeholder="1000" required>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">حفظ الميزانية</button>
+                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newBudgetDrawer')">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+
+                <ul class="apple-list">
+                    {% for budget in budgets %}
+                    {% set percent=(budget.spent / budget.amount * 100) if budget.amount else 0 %}
+                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
+                        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                            <strong style="font-size:0.92rem;">{{ category_labels.get(budget.category, budget.category) }}</strong>
+                            <span class="currency-val" style="font-size:0.86rem; color:var(--apple-label-secondary);">
+                                {{ "%.0f"|format(budget.spent) }} من {{ "%.0f"|format(budget.amount) }} SAR
+                            </span>
+                        </div>
+                        <div class="budget-progress-track bar">
+                            <div class="budget-progress-fill {% if percent > 100 %}over{% endif %}" style="width:{{ [percent, 100]|min }}%"></div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="status-chip {% if percent >= 100 %}danger{% elif percent >= 80 %}warning{% else %}good{% endif %}">
+                                {{ "%.0f"|format(percent) }}% مستخدم
+                            </span>
+                            <details class="compact-accordion" style="border:none; margin:0; padding:0;">
+                                <summary>تعديل ›</summary>
+                                <form action="{{ url_for('update_budget', budget_id=budget.id) }}" method="POST" class="compact-grid-form" style="position:relative; z-index:2;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <div>
+                                        <label>التصنيف</label>
+                                        <select class="apple-select" name="category">
+                                            {% for category in categories %}
+                                                <option value="{{ category }}" {% if budget.category == category %}selected{% endif %}>{{ category_labels[category] }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label>الحد الشهري</label>
+                                        <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="amount" value="{{ budget.amount }}" required>
+                                    </div>
+                                    <div class="full-col" style="display:flex; justify-content:space-between; align-items:center;">
+                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">تحديث</button>
+                                        <form action="{{ url_for('delete_budget', budget_id=budget.id) }}" method="POST" style="margin:0;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">حذف</button>
+                                        </form>
+                                    </div>
+                                </form>
+                            </details>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="empty-illustration" style="padding:20px 8px;">
+                        <p style="font-size:0.86rem;">لم تضف ميزانية لهذا الشهر.</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </article>
+
+            <!-- 3. Savings Goals Management Card -->
+            <article class="deck-card" id="goalsSection">
+                <div class="deck-card-header">
+                    <div>
+                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">أهداف الادخار</h2>
+                        <span class="stat-sub">بناء ثروتك خطوة بخطوة</span>
+                    </div>
+                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newGoalDrawer')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>هدف جديد</span>
+                    </button>
+                </div>
+
+                <!-- Add Goal Drawer -->
+                <div id="newGoalDrawer" class="drawer-form" style="display:none;">
+                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">إنشاء هدف ادخار جديد</strong>
+                    <form action="{{ url_for('add_goal') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="apple-field" style="margin-bottom:8px;">
+                            <label>اسم الهدف</label>
+                            <input class="apple-input" type="text" name="name" placeholder="مثال: صندوق الطوارئ، سيارة، استثمار" required maxlength="80">
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+                            <div class="apple-field">
+                                <label>المبلغ المستهدف</label>
+                                <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="target_amount" required>
+                            </div>
+                            <div class="apple-field">
+                                <label>تاريخ الوصول (اختياري)</label>
+                                <input class="apple-input" type="date" name="target_date">
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">حفظ الهدف</button>
+                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newGoalDrawer')">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+
+                <ul class="apple-list">
+                    {% for saving_goal in goals %}
+                    {% set percent=(saving_goal.current_amount / saving_goal.target_amount * 100) if saving_goal.target_amount else 0 %}
+                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
+                        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                            <strong style="font-size:0.92rem;">{{ saving_goal.name }}</strong>
+                            <span class="status-chip good currency-val">{{ "%.0f"|format(percent) }}%</span>
+                        </div>
+                        <div class="budget-progress-track">
+                            <div class="budget-progress-fill" style="width:{{ [percent, 100]|min }}%; background:linear-gradient(90deg, #5856d6, #34c759);"></div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; color:var(--apple-label-secondary);">
+                            <span class="currency-val">{{ "%.0f"|format(saving_goal.current_amount) }} من {{ "%.0f"|format(saving_goal.target_amount) }} SAR</span>
+                            {% if saving_goal.target_date %}
+                                <span>موعدك: {{ saving_goal.target_date }}</span>
+                            {% endif %}
+                        </div>
+                        <details class="compact-accordion">
+                            <summary>المساهمة أو إدارة الهدف ›</summary>
+                            <div style="background:var(--apple-inset); padding:10px; border-radius:var(--radius-md); margin-top:8px;">
+                                <!-- Quick Contribution Form -->
+                                <form action="{{ url_for('add_goal_contribution', goal_id=saving_goal.id) }}" method="POST" style="margin-bottom:10px;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <label style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:4px;">إيداع مبلغ في الهدف (SAR)</label>
+                                    <div style="display:flex; gap:6px;">
+                                        <input class="apple-input currency-val" style="padding:6px 10px; font-size:0.85rem;" type="number" step="0.01" min="0.01" name="amount" placeholder="100" required>
+                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="white-space:nowrap;">+ إضافة مبلغ</button>
+                                    </div>
+                                </form>
+
+                                <!-- Edit and Delete Goal -->
+                                <form action="{{ url_for('update_goal', goal_id=saving_goal.id) }}" method="POST" class="compact-grid-form" style="margin-top:8px; padding:8px;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <div class="full-col">
+                                        <label>اسم الهدف</label>
+                                        <input class="apple-input" type="text" name="name" value="{{ saving_goal.name }}" required maxlength="80">
+                                    </div>
+                                    <div>
+                                        <label>المبلغ المستهدف</label>
+                                        <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="target_amount" value="{{ saving_goal.target_amount }}" required>
+                                    </div>
+                                    <div>
+                                        <label>تاريخ الهدف</label>
+                                        <input class="apple-input" type="date" name="target_date" value="{{ saving_goal.target_date or '' }}">
+                                    </div>
+                                    <div class="full-col" style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">تحديث</button>
+                                        <form action="{{ url_for('delete_goal', goal_id=saving_goal.id) }}" method="POST" style="margin:0;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">حذف</button>
+                                        </form>
+                                    </div>
+                                </form>
+                            </div>
+                        </details>
+                    </li>
+                    {% else %}
+                    <li class="empty-illustration" style="padding:20px 8px;">
+                        <p style="font-size:0.86rem;">لم تضف هدف ادخار حتى الآن.</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </article>
+        </section>
+    </main>
+
+    <!-- Interactive Dashboard Script -->
+    <script>
+        // Transaction Type Segmented Toggle
+        function setTxType(type) {
+            const expBtn = document.getElementById('segExpense');
+            const incBtn = document.getElementById('segIncome');
+            const amtInput = document.getElementById('amount');
+            if (!expBtn || !incBtn || !amtInput) return;
+
+            if (type === 'expense') {
+                expBtn.className = 'active expense';
+                incBtn.className = '';
+                amtInput.placeholder = '-50';
+                if (amtInput.value && parseFloat(amtInput.value) > 0) {
+                    amtInput.value = '-' + Math.abs(parseFloat(amtInput.value));
+                }
+            } else {
+                incBtn.className = 'active income';
+                expBtn.className = '';
+                amtInput.placeholder = '500';
+                if (amtInput.value && parseFloat(amtInput.value) < 0) {
+                    amtInput.value = Math.abs(parseFloat(amtInput.value));
+                }
+            }
+        }
+
+        // Toggle Drawer helper
+        function toggleDrawer(drawerId) {
+            const el = document.getElementById(drawerId);
+            if (el) {
+                el.style.display = el.style.display === 'none' ? 'block' : 'none';
+            }
+        }
+
+        // Dropzone file select handler
+        function handleFileSelect(input) {
+            const label = document.getElementById('dropzoneLabel');
+            if (input.files && input.files[0]) {
+                label.textContent = 'ملف محدد: ' + input.files[0].name;
+            }
+        }
+
+        // Bank Sync with Loading State
+        function syncWithBank() {
+            const button = document.getElementById('syncBtn');
+            if (!button) return;
+            const originalContent = button.innerHTML;
+            button.innerHTML = '<span>جارٍ الإضافة...</span>';
+            button.disabled = true;
+            fetch('/api/sync-bank', {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': '{{ csrf_token() }}' }
+            })
+            .then(response => response.json())
+            .then(() => window.location.reload())
+            .catch(() => {
+                button.innerHTML = '<span>تعذرت الإضافة، حاول ثانية</span>';
+                button.disabled = false;
+                setTimeout(() => { button.innerHTML = originalContent; }, 3000);
+            });
+        }
+
+        // Client-side instant filter and pagination for transactions
+        let currentFilter = 'all';
+        let showAllTx = false;
+        const TX_PAGE_LIMIT = 8;
+
+        function filterTransactions(type) {
+            currentFilter = type;
+            ['filterAll', 'filterExpense', 'filterIncome'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) btn.classList.remove('active');
+            });
+            if (type === 'all' && document.getElementById('filterAll')) document.getElementById('filterAll').classList.add('active');
+            if (type === 'expense' && document.getElementById('filterExpense')) document.getElementById('filterExpense').classList.add('active');
+            if (type === 'income' && document.getElementById('filterIncome')) document.getElementById('filterIncome').classList.add('active');
+            applyTxVisibility();
+        }
+
+        function searchTransactions(query) {
+            applyTxVisibility(query.trim().toLowerCase());
+        }
+
+        function toggleShowAllTransactions() {
+            showAllTx = !showAllTx;
+            applyTxVisibility();
+            if (!showAllTx) {
+                const viewport = document.querySelector('.tx-scroll-viewport');
+                if (viewport) viewport.scrollTop = 0;
+            }
+        }
+
+        function applyTxVisibility(searchQuery = '') {
+            const items = Array.from(document.querySelectorAll('.tx-item'));
+            const searchVal = searchQuery !== '' ? searchQuery : (document.getElementById('txSearchInput')?.value.trim().toLowerCase() || '');
+            const matchingItems = [];
+
+            items.forEach(item => {
+                const itemType = item.getAttribute('data-type');
+                const itemDesc = item.getAttribute('data-desc') || '';
+                const itemCat = item.getAttribute('data-cat') || '';
+
+                const matchesType = (currentFilter === 'all') || (itemType === currentFilter);
+                const matchesSearch = !searchVal || itemDesc.includes(searchVal) || itemCat.includes(searchVal);
+
+                if (matchesType && matchesSearch) {
+                    matchingItems.push(item);
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+
+            // If searching or showAllTx is active, display all matching items; otherwise limit to TX_PAGE_LIMIT
+            const effectiveLimit = (searchVal !== '' || showAllTx) ? matchingItems.length : TX_PAGE_LIMIT;
+            matchingItems.forEach((item, index) => {
+                if (index < effectiveLimit) {
+                    item.style.display = 'flex';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+
+            // Handle empty search feedback
+            const noFilterMsg = document.getElementById('noFilterTxMsg');
+            if (noFilterMsg) {
+                if (items.length > 0 && matchingItems.length === 0) {
+                    noFilterMsg.style.display = 'block';
+                } else {
+                    noFilterMsg.style.display = 'none';
+                }
+            }
+
+            // Update pagination / expand bar
+            const paginationBar = document.getElementById('txPaginationBar');
+            const paginationInfo = document.getElementById('txPaginationInfo');
+            const expandBtn = document.getElementById('txExpandBtn');
+            const expandText = document.getElementById('txExpandText');
+
+            if (paginationBar && paginationInfo && expandBtn && expandText) {
+                const total = matchingItems.length;
+                if (total <= TX_PAGE_LIMIT || searchVal !== '') {
+                    paginationBar.style.display = 'none';
+                } else {
+                    paginationBar.style.display = 'flex';
+                    if (!showAllTx) {
+                        paginationInfo.textContent = `عرض ${TX_PAGE_LIMIT} من أصل ${total} معاملة`;
+                        expandText.textContent = `عرض جميع المعاملات (${total - TX_PAGE_LIMIT} أخرى)`;
+                        expandBtn.classList.remove('expanded');
+                    } else {
+                        paginationInfo.textContent = `عرض جميع المعاملات (${total} معاملة)`;
+                        expandText.textContent = `عرض أقل (أحدث ${TX_PAGE_LIMIT})`;
+                        expandBtn.classList.add('expanded');
+                    }
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            applyTxVisibility();
+        });
+
+        // Chart.js initialization
+        const chartData = {{ chart_data | tojson }};
+        const labels = Object.keys(chartData);
+        if (labels.length) {
+            const chartColors = ['#0071e3', '#34c759', '#ff9500', '#af52de', '#ff2d55', '#5856d6', '#30b0c7'];
+            const ctx = document.getElementById('expenseChart');
+            if (ctx) {
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: Object.values(chartData),
+                            backgroundColor: chartColors.slice(0, labels.length),
+                            borderWidth: 2,
+                            borderColor: '#ffffff',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '74%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                rtl: true,
+                                padding: 12,
+                                boxPadding: 6,
+                                usePointStyle: true,
+                                callbacks: {
+                                    label: function(context) {
+                                        return ' ' + context.label + ': ' + Number(context.raw).toLocaleString('en-US', {minimumFractionDigits:2}) + ' SAR';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                // Build modern custom interactive legend pills
+                const legendContainer = document.getElementById('categoryLegend');
+                if (legendContainer) {
+                    labels.forEach((label, idx) => {
+                        const pill = document.createElement('span');
+                        pill.className = 'category-legend-pill';
+                        pill.innerHTML = `<span class="category-legend-dot" style="background:${chartColors[idx % chartColors.length]}"></span>${label} · ${Number(chartData[label]).toLocaleString('en-US', {maximumFractionDigits:0})} SAR`;
+                        legendContainer.appendChild(pill);
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>

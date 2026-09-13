@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="{{ language }}" dir="{% if language == 'ar' %}rtl{% else %}ltr{% endif %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Wealth | {{ labels.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
+    <style>
+        .ai-hero-card {
+            background: linear-gradient(135deg, #ffffff 0%, #faf8ff 100%);
+            border: 1px solid rgba(175, 82, 222, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        .ai-hero-card::after {
+            content: "";
+            position: absolute;
+            top: -50px;
+            inset-inline-end: -50px;
+            width: 220px;
+            height: 220px;
+            background: radial-gradient(circle, rgba(175, 82, 222, 0.15) 0%, rgba(88, 86, 214, 0.08) 50%, transparent 70%);
+            pointer-events: none;
+        }
+        .metric-big {
+            font-family: var(--font-family-display);
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            color: var(--apple-blue);
+            font-variant-numeric: tabular-nums;
+            margin: 8px 0 4px;
+        }
+        .ai-badge {
+            background: linear-gradient(135deg, #5856d6, #af52de);
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: var(--radius-pill);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .alert {
+            background: var(--apple-red-soft);
+            color: var(--apple-label);
+            border: 1px solid rgba(255, 59, 48, 0.2);
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+        .alert strong {
+            color: var(--apple-red-text);
+            font-size: 1rem;
+        }
+        .score-pill {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: var(--radius-pill);
+            font-weight: 600;
+            font-size: 0.85rem;
+            font-variant-numeric: tabular-nums;
+            background: var(--apple-blue-soft);
+            color: var(--apple-blue);
+        }
+    </style>
+</head>
+<body>
+    <header class="apple-navbar">
+        <div class="apple-navbar-inner">
+            <div class="apple-navbar-top-row">
+                <a href="{{ url_for('dashboard') }}" class="apple-brand">
+                    <div class="apple-brand-icon" style="background: linear-gradient(145deg, #5856d6, #af52de);">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
+                        </svg>
+                    </div>
+                    <span>Smart Wealth AI</span>
+                </a>
+                <div class="apple-nav-actions">
+                    <form action="{{ url_for('set_language', language='en' if language == 'ar' else 'ar') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">
+                            {% if language == 'ar' %}English{% else %}العربية{% endif %}
+                        </button>
+                    </form>
+                    <a class="apple-btn apple-btn-primary apple-btn-sm" href="{{ url_for('dashboard') }}">{{ labels.dashboard }}</a>
+                </div>
+            </div>
+            <nav class="apple-nav-group">
+                <a class="apple-nav-link" href="{{ url_for('dashboard') }}">{{ labels.dashboard }}</a>
+                <a class="apple-nav-link active" href="{{ url_for('ai_insights') }}">{{ labels.title }}</a>
+                <a class="apple-nav-link" href="{{ url_for('insights') }}">{% if language == 'ar' %}التحليلات المالية{% else %}Financial Insights{% endif %}</a>
+                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">{% if language == 'ar' %}التقرير الشهري{% else %}Monthly Report{% endif %}</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="apple-container">
+        <header class="apple-card ai-hero-card" style="margin-bottom: 24px;">
+            <span class="ai-badge">Apple Intelligence Core</span>
+            <h1 class="apple-title-hero" style="margin-top: 10px;">{{ labels.title }}</h1>
+            <p class="apple-muted">{{ labels.subtitle }}</p>
+        </header>
+
+        <section class="grid-2" style="margin-bottom: 24px;">
+            <article class="apple-card">
+                <span class="apple-sublabel">Machine Learning</span>
+                <h2 class="apple-title-card" style="margin-bottom: 12px;">{{ labels.evaluation }}</h2>
+                {% if evaluation %}
+                    <p class="apple-muted" style="margin-bottom: 16px;">
+                        {{ evaluation.training_count }} training records, {{ evaluation.test_count }} test records.
+                    </p>
+                    <div class="apple-table-wrap">
+                        <table class="apple-table">
+                            <thead>
+                                <tr>
+                                    <th>Model</th>
+                                    <th>Accuracy</th>
+                                    <th>Precision</th>
+                                    <th>Recall</th>
+                                    <th>F1</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Naive Bayes</strong></td>
+                                    <td><span class="score-pill">{{ '%.1f'|format(evaluation.ml.accuracy * 100) }}%</span></td>
+                                    <td><span class="score-pill">{{ '%.1f'|format(evaluation.ml.precision * 100) }}%</span></td>
+                                    <td><span class="score-pill">{{ '%.1f'|format(evaluation.ml.recall * 100) }}%</span></td>
+                                    <td><span class="score-pill">{{ '%.1f'|format(evaluation.ml.f1 * 100) }}%</span></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Keyword rules</strong></td>
+                                    <td><span class="score-pill" style="background:var(--apple-inset); color:var(--apple-label);">{{ '%.1f'|format(evaluation.keyword.accuracy * 100) }}%</span></td>
+                                    <td><span class="score-pill" style="background:var(--apple-inset); color:var(--apple-label);">{{ '%.1f'|format(evaluation.keyword.precision * 100) }}%</span></td>
+                                    <td><span class="score-pill" style="background:var(--apple-inset); color:var(--apple-label);">{{ '%.1f'|format(evaluation.keyword.recall * 100) }}%</span></td>
+                                    <td><span class="score-pill" style="background:var(--apple-inset); color:var(--apple-label);">{{ '%.1f'|format(evaluation.keyword.f1 * 100) }}%</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="apple-muted">{{ transaction_count }} transactions recorded. More labeled data is required for evaluation.</p>
+                {% endif %}
+            </article>
+
+            <article class="apple-card">
+                <span class="apple-sublabel">Linear Regression</span>
+                <h2 class="apple-title-card">{{ labels.forecast }}</h2>
+                {% if forecast %}
+                    <div style="padding: 16px 0;">
+                        <p class="metric-big">{{ '%.2f'|format(forecast.forecast) }} <span style="font-size:1.1rem; color:var(--apple-label-secondary);">SAR</span></p>
+                        <p style="font-weight: 600; color: var(--apple-label); margin-top: 4px;">{{ forecast.next_month }}</p>
+                        <p class="apple-muted" style="margin-top: 6px;">Trend: {{ '%.2f'|format(forecast.trend) }} SAR per month.</p>
+                    </div>
+                {% else %}
+                    <p class="apple-muted" style="margin-top: 14px;">{{ labels.no_forecast }}</p>
+                {% endif %}
+            </article>
+        </section>
+
+        <section class="apple-card">
+            <span class="apple-sublabel">Anomaly Detection (Z-Score)</span>
+            <h2 class="apple-title-card">{{ labels.anomalies }}</h2>
+            {% for item in anomalies %}
+                <div class="alert">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+                        <strong>{{ item.description }}</strong>
+                        <span class="apple-chip apple-chip-red">{{ '%.2f'|format(item.amount) }} SAR</span>
+                    </div>
+                    <p style="font-size:0.88rem; color:var(--apple-label-secondary);">{{ item.transaction_date }}</p>
+                    <p style="margin-top:4px; font-weight:500;">{{ item.reason }}</p>
+                </div>
+            {% else %}
+                <p class="apple-muted" style="margin-top: 14px;">{{ labels.no_anomalies }}</p>
+            {% endfor %}
+        </section>
+    </main>
+</body>
+</html>

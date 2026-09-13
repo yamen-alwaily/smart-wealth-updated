@@ -1,0 +1,15 @@
+services:
+  smart-wealth:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      SMART_WEALTH_DATABASE: /data/finance.db
+      SESSION_COOKIE_SECURE: "true"
+    volumes:
+      - smart-wealth-data:/data
+    restart: unless-stopped
+
+volumes:
+  smart-wealth-data:

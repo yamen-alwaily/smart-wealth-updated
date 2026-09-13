@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Wealth | التحليلات المالية</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
+    <style>
+        .amount {
+            font-family: var(--font-family-display);
+            font-size: 2.1rem;
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            font-variant-numeric: tabular-nums;
+            margin: 6px 0;
+        }
+        .good {
+            color: var(--apple-green-text);
+            background: var(--apple-green-soft);
+            padding: 14px 18px;
+            border-radius: var(--radius-md);
+            font-weight: 500;
+            margin-top: 16px;
+            border: 1px solid rgba(52, 199, 89, 0.2);
+            line-height: 1.6;
+        }
+        .warning {
+            color: var(--apple-orange-text);
+            background: var(--apple-orange-soft);
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 8px;
+            list-style: none;
+            font-weight: 500;
+            border: 1px solid rgba(255, 149, 0, 0.2);
+        }
+        .calculator-form {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 16px;
+            background: var(--apple-inset);
+            padding: 20px;
+            border-radius: var(--radius-lg);
+        }
+        @media (max-width: 700px) {
+            .calculator-form {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="apple-navbar">
+        <div class="apple-navbar-inner">
+            <div class="apple-navbar-top-row">
+                <a href="{{ url_for('dashboard') }}" class="apple-brand">
+                    <div class="apple-brand-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </div>
+                    <span>Smart Wealth</span>
+                </a>
+                <div class="apple-nav-actions">
+                    <form action="{{ url_for('set_language', language='en') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">English</button>
+                    </form>
+                    <a class="apple-btn apple-btn-primary apple-btn-sm" href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+                </div>
+            </div>
+            <nav class="apple-nav-group">
+                <a class="apple-nav-link" href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">تحليلات الذكاء المالي</a>
+                <a class="apple-nav-link active" href="{{ url_for('insights') }}">التحليلات المالية</a>
+                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">التقرير الشهري</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="apple-container">
+        <header class="apple-card" style="margin-bottom: 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+            <div>
+                <h1 class="apple-title-hero">التحليلات المالية</h1>
+                <p class="apple-muted">تحليل إنفاقك لشهر {{ month_start }}.</p>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <a class="button apple-btn apple-btn-secondary" href="{{ url_for('monthly_report') }}">التقرير الشهري</a>
+                <a class="button apple-btn apple-btn-primary" href="{{ url_for('dashboard') }}">لوحة التحكم</a>
+            </div>
+        </header>
+
+        <section class="grid-3" style="margin-bottom: 24px;">
+            <article class="apple-card">
+                <span class="apple-sublabel">الشهر الحالي</span>
+                <p style="color:var(--apple-label-secondary); font-size:0.9rem;">مصروفات هذا الشهر</p>
+                <p class="amount currency-val" style="color:var(--apple-red-text);">{{ '%.2f'|format(comparison.current_expenses) }} <small style="font-size:1rem;">SAR</small></p>
+            </article>
+            <article class="apple-card">
+                <span class="apple-sublabel">الشهر الماضي</span>
+                <p style="color:var(--apple-label-secondary); font-size:0.9rem;">مصروفات الشهر السابق</p>
+                <p class="amount currency-val">{{ '%.2f'|format(comparison.previous_expenses) }} <small style="font-size:1rem;">SAR</small></p>
+            </article>
+            <article class="apple-card">
+                <span class="apple-sublabel">المقارنة</span>
+                <p style="color:var(--apple-label-secondary); font-size:0.9rem;">التغير الشهري</p>
+                {% if comparison.percent is not none %}
+                    <p class="amount currency-val" style="color:{% if comparison.difference > 0 %}var(--apple-red-text){% else %}var(--apple-green-text){% endif %};">
+                        {{ '%.2f'|format(comparison.difference) }} <small style="font-size:1rem;">SAR</small>
+                    </p>
+                    <span class="apple-chip {% if comparison.difference > 0 %}apple-chip-red{% else %}apple-chip-green{% endif %}">
+                        {% if comparison.difference > 0 %}↑{% else %}↓{% endif %} {{ '%.1f'|format(comparison.percent) }}%
+                    </span>
+                {% else %}
+                    <p class="apple-muted" style="margin-top:12px;">لا توجد مصروفات للمقارنة</p>
+                {% endif %}
+            </article>
+        </section>
+
+        <section class="apple-card" style="margin-bottom: 24px;">
+            <span class="apple-sublabel">الاشتراكات والخدمات الدورية</span>
+            <h2 class="apple-title-card" style="margin-bottom: 14px;">المدفوعات المتكررة المحتملة</h2>
+            <ul class="apple-list">
+                {% for item in recurring %}
+                <li class="apple-list-item">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <span class="apple-cat-glyph cat-bills">🔄</span>
+                        <div>
+                            <strong>{{ item.description }}</strong>
+                            <p class="apple-muted" style="font-size:0.84rem;">تم رصدها على مدار {{ item.months }} أشهر</p>
+                        </div>
+                    </div>
+                    <span class="apple-chip apple-chip-blue currency-val" style="font-size:0.9rem;">
+                        {{ '%.2f'|format(item.average_amount) }} SAR شهريًا تقريبًا
+                    </span>
+                </li>
+                {% else %}
+                <li class="empty" style="list-style:none; padding:16px;">لا توجد بيانات كافية لاكتشاف مدفوعات متكررة بعد.</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="apple-card" style="margin-bottom: 24px;">
+            <span class="apple-sublabel">متابعة الحدود</span>
+            <h2 class="apple-title-card" style="margin-bottom: 14px;">تنبيهات الميزانية</h2>
+            <ul style="padding: 0; margin: 0;">
+                {% for warning in budget_warnings %}
+                <li class="warning">
+                    {% if warning.over %}تم تجاوز{% else %}اقترب من{% endif %} ميزانية {{ category_labels.get(warning.category, warning.category) }} ({{ '%.0f'|format(warning.percent) }}%)
+                </li>
+                {% else %}
+                <li style="list-style:none; color:var(--apple-label-secondary);">لا توجد تنبيهات.</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="apple-card">
+            <span class="apple-sublabel">المحاكاة المالية الذكية</span>
+            <h2 class="apple-title-card">حاسبة ماذا لو؟</h2>
+            <p class="apple-muted" style="margin-top:4px;">هذه محاكاة ولا تعدل بياناتك.</p>
+            <form action="{{ url_for('what_if') }}" method="POST" class="calculator-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="apple-field">
+                    <label>فئة الإنفاق</label>
+                    <select name="category" class="apple-select">
+                        {% for item in categories %}
+                            <option value="{{ item.category }}">{{ category_labels.get(item.category, item.category) }}</option>
+                        {% else %}
+                            <option value="Other">أخرى</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="apple-field">
+                    <label>نسبة التخفيض (%)</label>
+                    <input class="apple-input" type="number" name="reduction_percent" min="0" max="100" value="20" required>
+                </div>
+                <div class="apple-field">
+                    <label>ادخار إضافي شهريًا (SAR)</label>
+                    <input class="apple-input" type="number" name="monthly_contribution" min="0" step="0.01" value="0" required>
+                </div>
+                <div class="apple-field">
+                    <label>عدد الأشهر</label>
+                    <input class="apple-input" type="number" name="months" min="1" max="120" value="12" required>
+                </div>
+                <div style="grid-column: 1 / -1; margin-top: 6px;">
+                    <button class="apple-btn apple-btn-primary" type="submit">احسب السيناريو</button>
+                </div>
+            </form>
+            {% if what_if %}
+                <div class="good">
+                    خفض {{ category_labels.get(what_if.category, what_if.category) }} يوفر {{ '%.2f'|format(what_if.saved_from_reduction) }} SAR شهريًا. مجموع الادخار المتوقع خلال {{ what_if.months }} شهرًا: {{ '%.2f'|format(what_if.projected_total) }} SAR.
+                </div>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
