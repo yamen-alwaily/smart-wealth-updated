@@ -93,6 +93,7 @@
             </div>
             <nav class="apple-nav-group">
                 <a class="apple-nav-link" href="{{ url_for('dashboard') }}">{{ labels.dashboard }}</a>
+                <a class="apple-nav-link" href="{{ url_for('credit_score') }}">{% if language == 'ar' %}التقييم الائتماني الشرعي{% else %}Shariah Credit Score{% endif %}</a>
                 <a class="apple-nav-link active" href="{{ url_for('ai_insights') }}">{{ labels.title }}</a>
                 <a class="apple-nav-link" href="{{ url_for('insights') }}">{% if language == 'ar' %}التحليلات المالية{% else %}Financial Insights{% endif %}</a>
                 <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">{% if language == 'ar' %}التقرير الشهري{% else %}Monthly Report{% endif %}</a>

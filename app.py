@@ -14,6 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_connection, init_db, log_event
 from ml import detect_expense_anomalies, evaluate_classifier, forecast_monthly_expenses
+from shariah_score import compute_shariah_credit_score
 
 load_dotenv()
 
@@ -49,6 +50,32 @@ CSV_MAX_ROWS = 1_000
 AI_LABELS = {
     "ar": {"title": "تحليلات الذكاء المالي", "subtitle": "نماذج محلية قابلة للتفسير مبنية على معاملاتك فقط.", "dashboard": "لوحة التحكم", "evaluation": "تقييم تصنيف المعاملات", "forecast": "توقع مصروفات الشهر القادم", "anomalies": "العمليات غير المعتادة", "no_forecast": "يلزم وجود مصروفات في شهرين مختلفين على الأقل لإنشاء توقع.", "no_anomalies": "لا توجد عمليات غير معتادة أو لا توجد بيانات كافية للتحليل."},
     "en": {"title": "AI financial insights", "subtitle": "Explainable local models built only from your transactions.", "dashboard": "Dashboard", "evaluation": "Transaction classification evaluation", "forecast": "Next-month expense forecast", "anomalies": "Unusual transactions", "no_forecast": "Expenses from at least two months are required to forecast.", "no_anomalies": "No unusual transactions were found, or there is not enough data."},
+}
+CREDIT_SCORE_LABELS = {
+    "ar": {
+        "title": "التقييم الائتماني الشرعي",
+        "subtitle": "نموذج تحليلي لقياس الملاءة والانضباط المالي وفق الضوابط الشرعية وسلوك الدفع السعودي.",
+        "score_title": "مؤشر الملاءة الشرعية",
+        "scale": "من 100",
+        "pillars_title": "ركائز التقييم الأربع",
+        "factors_title": "العوامل المفسرة للتقييم",
+        "recommendations_title": "خطة العمل لتعزيز الملاءة والتصنيف",
+        "disclaimer_title": "إخلاء مسؤولية وشفافية النموذج",
+        "insufficient_notice_title": "تنبيه: بيانات أولية محدودة",
+        "insufficient_notice_body": "سجل الحساب يحتوي على أقل من 3 معاملات أو تاريخ نشط أقل من شهر. التقييم المعروض تقديري أولي وسيتحدث تلقائياً مع تسجيل المزيد من المعاملات الدورية.",
+    },
+    "en": {
+        "title": "Shariah Credit Score",
+        "subtitle": "Explainable analytics evaluating Shariah financial alignment and payment reliability in Saudi Arabia.",
+        "score_title": "Shariah Credit Index",
+        "scale": "out of 100",
+        "pillars_title": "The Four Scoring Pillars",
+        "factors_title": "Explainability Breakdown",
+        "recommendations_title": "Actionable Roadmap for Standing Enhancement",
+        "disclaimer_title": "Educational & Model Disclaimer",
+        "insufficient_notice_title": "Notice: Provisional Baseline Data",
+        "insufficient_notice_body": "Your account contains fewer than 3 transactions or under a month of history. This score is provisional and will refine automatically as more monthly cycles are recorded.",
+    },
 }
 
 init_db()
@@ -496,6 +523,22 @@ def _ai_insights_data(user_id: int):
 def ai_insights():
     language = _current_language()
     return render_template("ai_insights.html", language=language, labels=AI_LABELS[language], **_ai_insights_data(session["user_id"]))
+
+
+@app.route("/credit-score")
+@login_required
+def credit_score():
+    language = _current_language()
+    user_id = session["user_id"]
+    with get_connection() as connection:
+        log_event(connection, user_id, "credit_score_viewed", f"language={language}")
+    score_data = compute_shariah_credit_score(user_id=user_id)
+    return render_template(
+        _localized_template("credit_score.html"),
+        language=language,
+        labels=CREDIT_SCORE_LABELS[language],
+        score_data=score_data,
+    )
 
 
 @app.route("/insights")

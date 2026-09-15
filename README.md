@@ -41,6 +41,17 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 - **Statement CSV Import**: 2-stage upload with interactive validation, duplicate detection, invalid row flagging, and idempotent batch confirmation.
 - **Printable Monthly Reports**: Print-optimized CSS layout for tax preparation and monthly audits.
 
+### 🕌 Shariah-Compliant Credit Score Engine
+- **Pure-Python & Explainable**: Implemented from scratch without external ML/stats dependencies, providing 100% auditable and explainable credit scoring tailored to Saudi banking practices.
+- **Four Analytical Pillars**:
+  1. **Halal Spending Screen (35% default)**: Strict scanning against prohibited activities (gambling, alcohol, prohibited services) and conventional interest / late penalties (riba).
+  2. **SADAD & Utility Regularity (25% default)**: Evaluates monthly bill settlement consistency (STC, electricity, water) across active monthly cycles.
+  3. **Monthly Income Stability (20% default)**: Quantifies cash flow predictability using coefficient of variation ($CV = \sigma / \mu$) and payday deposit cadence.
+  4. **Financial Discipline & Wealth Building (20% default)**: Rates net savings surplus, active savings goal progress, contribution streaks, and interest-free BNPL (Tabby/Tamara) fulfillment.
+- **Apple-Style Visual Scorecard**: Circular radial progress gauge (0–100), color-coded tier cards (A+ Mumtaz to D Needs Attention), and bidirectional Arabic RTL / English LTR layouts.
+- **Actionable Roadmap**: Plain-language recommendations and factor traceability for each scoring dimension.
+- **Synthetic Saudi Data Generator**: Includes `scripts/generate_demo_data.py` generating 50 Saudi user profiles with realistic financial transactions across 4 archetypes (`prime`, `average`, `stressed`, `flagged`).
+
 ---
 
 ## Screenshots & Visual Preview
@@ -57,6 +68,14 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 | :---: | :---: |
 | ![AI Insights](screenshots/05_ai_financial_insights.png) | ![Sign In Screen](screenshots/06_apple_signin_screen.png) |
 
+| Shariah Credit Score (Arabic RTL) | Shariah Credit Score (English LTR) |
+| :---: | :---: |
+| ![Shariah Score Arabic](screenshots/07_shariah_credit_score_arabic.png) | ![Shariah Score English](screenshots/08_shariah_credit_score_english.png) |
+
+| Shariah Score Mobile (Arabic RTL) | Strict Shariah Screening Infraction Audit |
+| :---: | :---: |
+| <img src="screenshots/09_shariah_credit_score_mobile_arabic.png" width="300" alt="Shariah Score Mobile Arabic" /> | ![Shariah Screening Audit](screenshots/11_shariah_screening_audit_flagged.png) |
+
 ---
 
 ## Architecture
@@ -67,6 +86,7 @@ graph TD
     WebApp -->|CSRF & Session Hardening| AppRoutes[Flask Application Layer]
     AppRoutes --> Auth[Authentication & User Isolation]
     AppRoutes --> FinanceSvc[Financial Calculations & Budget Engine]
+    AppRoutes --> ShariahSvc[Shariah Credit Engine: 4 Pillars & Explainability]
     AppRoutes --> ImportSvc[CSV Validation & Batch Engine]
     AppRoutes --> LocalML[Local ML Engine: Naive Bayes, Z-Score, Forecast]
     AppRoutes --> DB[(SQLite Database Layer + Migrations)]
@@ -127,11 +147,29 @@ AI analysis runs locally in Python using only the signed-in user's saved transac
 
 The model metrics are a deterministic 80/20 holdout comparison and should be interpreted as an educational indicator, not as a production model-quality guarantee.
 
+## Shariah Credit Scoring Methodology & Disclaimer
+
+> [!NOTE]
+> **Educational & Personal Finance Disclaimer**: The Shariah Credit Score module is an experimental personal finance intelligence tool designed for user awareness, budgeting discipline, and Shariah alignment. It is **not** an official credit report issued by a licensed credit bureau (such as SIMAH in Saudi Arabia), nor does it constitute a certified or legally binding fatwa.
+
+### Configurable Weights & Pillars
+Scoring weights can be customized via environment variables and are automatically normalized to 100%:
+- `SHARIAH_WEIGHT_HALAL`: Weight for Halal spending screen (default: `35%`)
+- `SHARIAH_WEIGHT_PAYMENT`: Weight for SADAD & recurring utility payments (default: `25%`)
+- `SHARIAH_WEIGHT_INCOME`: Weight for monthly income stability (default: `20%`)
+- `SHARIAH_WEIGHT_DISCIPLINE`: Weight for financial discipline & ethical wealth building (default: `20%`)
+
+### Demo Data Generation
+Generate synthetic Saudi user profiles with 6–12 months of transactions:
+```sh
+python scripts/generate_demo_data.py --users 50
+```
+
 ## Testing and CI
 
 ```sh
 python -m unittest discover -s tests -v
-python -m compileall -q app.py database.py ml.py tests
+python -m compileall -q app.py database.py ml.py shariah_score.py scripts tests
 ```
 
 Tests use a temporary database and do not modify `finance.db`. GitHub Actions runs both commands on Python 3.12 and 3.13 for pushes to `main` and pull requests; see `.github/workflows/tests.yml`.
@@ -150,4 +188,4 @@ The current release intentionally runs on SQLite. A real PostgreSQL migration re
 
 ## Technology
 
-Python, Flask, SQLite, Jinja, JavaScript, Chart.js, Werkzeug, python-dotenv, Gunicorn, Docker, Docker Compose, and GitHub Actions.
+Python, Flask, SQLite, Jinja, JavaScript, Chart.js, Faker, Werkzeug, python-dotenv, Gunicorn, Docker, Docker Compose, and GitHub Actions.

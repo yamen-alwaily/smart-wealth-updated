@@ -23,6 +23,6 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile application
-        run: python -m compileall -q app.py database.py ml.py tests
+        run: python -m compileall -q app.py database.py ml.py shariah_score.py scripts tests
       - name: Run tests
         run: python -m unittest discover -s tests -v

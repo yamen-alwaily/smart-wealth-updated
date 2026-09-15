@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Wealth | {{ labels.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
+    <style>
+        .credit-hero-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 50%, #f0f7ff 100%);
+            border: 1px solid rgba(52, 199, 89, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .credit-hero-card::after {
+            content: "";
+            position: absolute;
+            top: -60px;
+            inset-inline-end: -60px;
+            width: 240px;
+            height: 240px;
+            background: radial-gradient(circle, rgba(52, 199, 89, 0.15) 0%, rgba(0, 113, 227, 0.08) 50%, transparent 70%);
+            pointer-events: none;
+        }
+        .shariah-badge {
+            background: linear-gradient(135deg, #1b8a38, #34c759);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: var(--radius-pill);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            letter-spacing: 0.02em;
+        }
+        .gauge-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 10px;
+            text-align: center;
+        }
+        .gauge-svg {
+            transform: rotate(-90deg);
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.06));
+        }
+        .gauge-center-text {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .gauge-score-value {
+            font-family: var(--font-family-display);
+            font-size: 3rem;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.04em;
+            color: var(--apple-label);
+            font-variant-numeric: tabular-nums;
+        }
+        .gauge-score-max {
+            font-size: 0.85rem;
+            color: var(--apple-label-tertiary);
+            font-weight: 600;
+            margin-top: 2px;
+        }
+        .score-grade-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: var(--radius-pill);
+            font-weight: 700;
+            font-size: 0.95rem;
+            margin-top: 14px;
+        }
+        .pillar-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+        }
+        .pillar-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-card-hover);
+        }
+        .pillar-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .pillar-score-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: var(--radius-pill);
+            font-family: var(--font-family-display);
+            font-weight: 700;
+            font-size: 1.1rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .pillar-progress-track {
+            height: 8px;
+            width: 100%;
+            background: var(--apple-inset);
+            border-radius: var(--radius-pill);
+            overflow: hidden;
+            margin: 12px 0 10px;
+        }
+        .pillar-progress-bar {
+            height: 100%;
+            border-radius: var(--radius-pill);
+            transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .weight-tag {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--apple-label-tertiary);
+            background: var(--apple-inset);
+            padding: 2px 8px;
+            border-radius: var(--radius-xs);
+        }
+        .factor-item {
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            margin-bottom: 10px;
+            background: var(--apple-inset);
+            border: 1px solid transparent;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .factor-item.positive {
+            background: rgba(52, 199, 89, 0.07);
+            border-color: rgba(52, 199, 89, 0.2);
+        }
+        .factor-item.negative {
+            background: rgba(255, 59, 48, 0.07);
+            border-color: rgba(255, 59, 48, 0.2);
+        }
+        .factor-item.neutral {
+            background: rgba(0, 113, 227, 0.06);
+            border-color: rgba(0, 113, 227, 0.16);
+        }
+        .factor-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: var(--radius-pill);
+            white-space: nowrap;
+        }
+        .recommendation-card {
+            border-inline-start: 4px solid var(--apple-blue);
+            padding: 14px 18px;
+            background: var(--apple-card);
+            border-radius: var(--radius-md);
+            margin-bottom: 12px;
+            box-shadow: var(--shadow-subtle);
+        }
+        .recommendation-card.priority-high {
+            border-inline-start-color: var(--apple-orange);
+        }
+        .disclaimer-card {
+            background: rgba(118, 118, 128, 0.05);
+            border: 1px dashed rgba(60, 60, 67, 0.2);
+            padding: 18px 22px;
+            border-radius: var(--radius-lg);
+            font-size: 0.85rem;
+            color: var(--apple-label-secondary);
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <header class="apple-navbar">
+        <div class="apple-navbar-inner">
+            <div class="apple-navbar-top-row">
+                <a href="{{ url_for('dashboard') }}" class="apple-brand">
+                    <div class="apple-brand-icon" style="background: linear-gradient(145deg, #1b8a38, #34c759);">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                        </svg>
+                    </div>
+                    <span>Smart Wealth</span>
+                </a>
+                <div class="apple-nav-actions">
+                    <form action="{{ url_for('set_language', language='ar') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">العربية</button>
+                    </form>
+                    <a class="apple-btn apple-btn-primary apple-btn-sm" href="{{ url_for('dashboard') }}">Dashboard</a>
+                </div>
+            </div>
+            <nav class="apple-nav-group" aria-label="Main navigation">
+                <a class="apple-nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+                <a class="apple-nav-link active" href="{{ url_for('credit_score') }}">Shariah Credit Score</a>
+                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">AI insights</a>
+                <a class="apple-nav-link" href="{{ url_for('insights') }}">Financial insights</a>
+                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">Monthly report</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="apple-container" style="padding-top: 24px; padding-bottom: 60px;">
+        <!-- Hero Header -->
+        <header class="apple-card credit-hero-card" style="margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <span class="shariah-badge">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        Shariah-Aligned Credit Intelligence
+                    </span>
+                    <h1 class="apple-title-hero" style="margin-top: 12px;">{{ labels.title }}</h1>
+                    <p class="apple-muted" style="max-width: 680px;">{{ labels.subtitle }}</p>
+                </div>
+                <div style="text-align: end;">
+                    <span class="weight-tag">4 Analytical Pillars</span>
+                    <p class="apple-muted" style="font-size: 0.8rem; margin-top: 4px;">Computed across {{ score_data.data_summary.transaction_count }} transactions</p>
+                </div>
+            </div>
+        </header>
+
+        {% if score_data.is_insufficient_data %}
+        <div class="apple-card" style="margin-bottom: 24px; background: var(--apple-orange-soft); border-color: rgba(255, 149, 0, 0.3);">
+            <div style="display: flex; gap: 14px; align-items: flex-start;">
+                <div style="color: var(--apple-orange); font-size: 1.5rem; line-height: 1;">⚠️</div>
+                <div>
+                    <strong style="color: var(--apple-orange-text); font-size: 1rem; display: block; margin-bottom: 4px;">
+                        {{ labels.insufficient_notice_title }}
+                    </strong>
+                    <p style="color: var(--apple-label); font-size: 0.9rem; margin: 0; line-height: 1.5;">
+                        {{ labels.insufficient_notice_body }}
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Overall Score Section -->
+        <section class="grid-2" style="margin-bottom: 28px; align-items: stretch;">
+            <!-- Radial Gauge Card -->
+            <article class="apple-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+                <span class="apple-sublabel">{{ labels.score_title }}</span>
+                <div class="gauge-container" style="position: relative; width: 220px; height: 220px;">
+                    <svg class="gauge-svg" width="200" height="200" viewBox="0 0 200 200">
+                        <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(0,0,0,0.06)" stroke-width="14" />
+                        {% set circumference = 515.22 %}
+                        {% set dashoffset = circumference - (score_data.overall_score / 100.0) * circumference %}
+                        <circle cx="100" cy="100" r="82" fill="none" stroke="{{ score_data.grade_info.color }}" stroke-width="14"
+                                stroke-dasharray="{{ circumference }}" stroke-dashoffset="{{ dashoffset }}"
+                                stroke-linecap="round" />
+                    </svg>
+                    <div class="gauge-center-text">
+                        <span class="gauge-score-value">{{ score_data.overall_score }}</span>
+                        <span class="gauge-score-max">{{ labels.scale }}</span>
+                    </div>
+                </div>
+                <div class="score-grade-badge" style="background: {{ score_data.grade_info.color }}18; color: {{ score_data.grade_info.color }}; border: 1px solid {{ score_data.grade_info.color }}40;">
+                    <span>{{ score_data.grade }}</span>
+                    <span>•</span>
+                    <span>{{ score_data.grade_info.title_en }}</span>
+                </div>
+                <p class="apple-muted" style="text-align: center; font-size: 0.88rem; margin-top: 10px; max-width: 320px;">
+                    {{ score_data.grade_info.tier_description_en }}
+                </p>
+            </article>
+
+            <!-- Profile Summary & Weights Breakdown -->
+            <article class="apple-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <span class="apple-sublabel">Data & Activity Overview</span>
+                    <h2 class="apple-title-card" style="margin-bottom: 16px;">Activity Profile Summary</h2>
+                    <div class="grid-2" style="gap: 12px; margin-bottom: 20px;">
+                        <div style="background: var(--apple-inset); padding: 12px 14px; border-radius: var(--radius-md);">
+                            <span class="apple-muted" style="font-size: 0.78rem;">Total Transactions</span>
+                            <div style="font-family: var(--font-family-display); font-size: 1.4rem; font-weight: 700; color: var(--apple-label); margin-top: 2px;">
+                                {{ score_data.data_summary.transaction_count }}
+                            </div>
+                        </div>
+                        <div style="background: var(--apple-inset); padding: 12px 14px; border-radius: var(--radius-md);">
+                            <span class="apple-muted" style="font-size: 0.78rem;">Active History Span</span>
+                            <div style="font-family: var(--font-family-display); font-size: 1.4rem; font-weight: 700; color: var(--apple-label); margin-top: 2px;">
+                                {{ score_data.data_summary.date_span_days }} days
+                            </div>
+                        </div>
+                        <div style="background: var(--apple-inset); padding: 12px 14px; border-radius: var(--radius-md);">
+                            <span class="apple-muted" style="font-size: 0.78rem;">Connected Accounts</span>
+                            <div style="font-family: var(--font-family-display); font-size: 1.4rem; font-weight: 700; color: var(--apple-label); margin-top: 2px;">
+                                {{ score_data.data_summary.accounts_count }}
+                            </div>
+                        </div>
+                        <div style="background: var(--apple-inset); padding: 12px 14px; border-radius: var(--radius-md);">
+                            <span class="apple-muted" style="font-size: 0.78rem;">Active Savings Goals</span>
+                            <div style="font-family: var(--font-family-display); font-size: 1.4rem; font-weight: 700; color: var(--apple-label); margin-top: 2px;">
+                                {{ score_data.data_summary.goals_count }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="apple-sublabel" style="margin-bottom: 8px;">Pillar Contribution to Final Score</span>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        {% for key, pillar in score_data.pillars.items() %}
+                        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem;">
+                            <span style="color: var(--apple-label-secondary);">{{ pillar.name_en }} ({{ pillar.weight }}%)</span>
+                            <span style="font-weight: 700; font-family: var(--font-family-display); font-variant-numeric: tabular-nums;">
+                                {{ pillar.score }} / 100
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <!-- 4 Pillars Cards -->
+        <section style="margin-bottom: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <div>
+                    <span class="apple-sublabel">{{ labels.pillars_title }}</span>
+                    <h2 class="apple-title-card">Assessment Pillars & Performance</h2>
+                </div>
+            </div>
+
+            <div class="grid-2" style="gap: 20px;">
+                <!-- Pillar 1: Halal Screen -->
+                <article class="apple-card pillar-card">
+                    <div>
+                        <div class="pillar-header">
+                            <div>
+                                <span class="weight-tag">Weight: {{ score_data.pillars.halal.weight }}%</span>
+                                <h3 style="font-size: 1.15rem; font-weight: 700; margin-top: 6px;">{{ score_data.pillars.halal.name_en }}</h3>
+                            </div>
+                            <div class="pillar-score-pill" style="background: {% if score_data.pillars.halal.score >= 90 %}var(--apple-green-soft); color: var(--apple-green-text);{% elif score_data.pillars.halal.score >= 70 %}var(--apple-blue-soft); color: var(--apple-blue);{% else %}var(--apple-red-soft); color: var(--apple-red-text);{% endif %}">
+                                {{ score_data.pillars.halal.score }}
+                            </div>
+                        </div>
+                        <p class="apple-muted" style="font-size: 0.86rem; line-height: 1.5;">
+                            Zero-tolerance screening against gambling, liquor, conventional interest charges, and usury penalties.
+                        </p>
+                        <div class="pillar-progress-track">
+                            <div class="pillar-progress-bar" style="width: {{ score_data.pillars.halal.score }}%; background: {% if score_data.pillars.halal.score >= 90 %}var(--apple-green){% elif score_data.pillars.halal.score >= 70 %}var(--apple-blue){% else %}var(--apple-red){% endif %};"></div>
+                        </div>
+                    </div>
+                    <div style="background: var(--apple-inset); padding: 10px 14px; border-radius: var(--radius-md); font-size: 0.82rem; margin-top: 14px;">
+                        {% if score_data.pillars.halal.details.flagged_count == 0 %}
+                            <span style="color: var(--apple-green-text); font-weight: 600;">✓ 100% Shariah compliant record (0 flagged transactions)</span>
+                        {% else %}
+                            <span style="color: var(--apple-red-text); font-weight: 600;">⚠️ {{ score_data.pillars.halal.details.flagged_count }} flagged infraction(s) totaling {{ score_data.pillars.halal.details.flagged_amount }} SAR</span>
+                        {% endif %}
+                    </div>
+                </article>
+
+                <!-- Pillar 2: SADAD & Utility -->
+                <article class="apple-card pillar-card">
+                    <div>
+                        <div class="pillar-header">
+                            <div>
+                                <span class="weight-tag">Weight: {{ score_data.pillars.payment.weight }}%</span>
+                                <h3 style="font-size: 1.15rem; font-weight: 700; margin-top: 6px;">{{ score_data.pillars.payment.name_en }}</h3>
+                            </div>
+                            <div class="pillar-score-pill" style="background: {% if score_data.pillars.payment.score >= 80 %}var(--apple-green-soft); color: var(--apple-green-text);{% elif score_data.pillars.payment.score >= 60 %}var(--apple-blue-soft); color: var(--apple-blue);{% else %}var(--apple-orange-soft); color: var(--apple-orange-text);{% endif %}">
+                                {{ score_data.pillars.payment.score }}
+                            </div>
+                        </div>
+                        <p class="apple-muted" style="font-size: 0.86rem; line-height: 1.5;">
+                            Evaluation of monthly recurring utility and SADAD settlements (STC telecom, electricity, water).
+                        </p>
+                        <div class="pillar-progress-track">
+                            <div class="pillar-progress-bar" style="width: {{ score_data.pillars.payment.score }}%; background: {% if score_data.pillars.payment.score >= 80 %}var(--apple-green){% elif score_data.pillars.payment.score >= 60 %}var(--apple-blue){% else %}var(--apple-orange){% endif %};"></div>
+                        </div>
+                    </div>
+                    <div style="background: var(--apple-inset); padding: 10px 14px; border-radius: var(--radius-md); font-size: 0.82rem; margin-top: 14px;">
+                        <span style="color: var(--apple-label); font-weight: 500;">
+                            Monthly bill coverage: <strong>{{ score_data.pillars.payment.details.coverage_ratio }}%</strong> ({{ score_data.pillars.payment.details.utility_count }} bills registered)
+                        </span>
+                    </div>
+                </article>
+
+                <!-- Pillar 3: Income Stability -->
+                <article class="apple-card pillar-card">
+                    <div>
+                        <div class="pillar-header">
+                            <div>
+                                <span class="weight-tag">Weight: {{ score_data.pillars.income.weight }}%</span>
+                                <h3 style="font-size: 1.15rem; font-weight: 700; margin-top: 6px;">{{ score_data.pillars.income.name_en }}</h3>
+                            </div>
+                            <div class="pillar-score-pill" style="background: {% if score_data.pillars.income.score >= 85 %}var(--apple-green-soft); color: var(--apple-green-text);{% elif score_data.pillars.income.score >= 65 %}var(--apple-blue-soft); color: var(--apple-blue);{% else %}var(--apple-orange-soft); color: var(--apple-orange-text);{% endif %}">
+                                {{ score_data.pillars.income.score }}
+                            </div>
+                        </div>
+                        <p class="apple-muted" style="font-size: 0.86rem; line-height: 1.5;">
+                            Cash flow consistency using coefficient of variation (CV = σ / μ) and deposit cadence.
+                        </p>
+                        <div class="pillar-progress-track">
+                            <div class="pillar-progress-bar" style="width: {{ score_data.pillars.income.score }}%; background: {% if score_data.pillars.income.score >= 85 %}var(--apple-green){% elif score_data.pillars.income.score >= 65 %}var(--apple-blue){% else %}var(--apple-orange){% endif %};"></div>
+                        </div>
+                    </div>
+                    <div style="background: var(--apple-inset); padding: 10px 14px; border-radius: var(--radius-md); font-size: 0.82rem; margin-top: 14px;">
+                        <span style="color: var(--apple-label); font-weight: 500;">
+                            Average Monthly: <strong>{{ "{:,.2f}".format(score_data.pillars.income.details.mean_income) }} SAR</strong> (CV Volatility: {{ "{:.1%}".format(score_data.pillars.income.details.cv) }})
+                        </span>
+                    </div>
+                </article>
+
+                <!-- Pillar 4: Financial Discipline -->
+                <article class="apple-card pillar-card">
+                    <div>
+                        <div class="pillar-header">
+                            <div>
+                                <span class="weight-tag">Weight: {{ score_data.pillars.discipline.weight }}%</span>
+                                <h3 style="font-size: 1.15rem; font-weight: 700; margin-top: 6px;">{{ score_data.pillars.discipline.name_en }}</h3>
+                            </div>
+                            <div class="pillar-score-pill" style="background: {% if score_data.pillars.discipline.score >= 80 %}var(--apple-green-soft); color: var(--apple-green-text);{% elif score_data.pillars.discipline.score >= 60 %}var(--apple-blue-soft); color: var(--apple-blue);{% else %}var(--apple-orange-soft); color: var(--apple-orange-text);{% endif %}">
+                                {{ score_data.pillars.discipline.score }}
+                            </div>
+                        </div>
+                        <p class="apple-muted" style="font-size: 0.86rem; line-height: 1.5;">
+                            Net savings rate, adherence to wealth-building goals, and interest-free installment discipline.
+                        </p>
+                        <div class="pillar-progress-track">
+                            <div class="pillar-progress-bar" style="width: {{ score_data.pillars.discipline.score }}%; background: {% if score_data.pillars.discipline.score >= 80 %}var(--apple-green){% elif score_data.pillars.discipline.score >= 60 %}var(--apple-blue){% else %}var(--apple-orange){% endif %};"></div>
+                        </div>
+                    </div>
+                    <div style="background: var(--apple-inset); padding: 10px 14px; border-radius: var(--radius-md); font-size: 0.82rem; margin-top: 14px;">
+                        <span style="color: var(--apple-label); font-weight: 500;">
+                            Net savings rate: <strong>{{ score_data.pillars.discipline.details.savings_rate }}%</strong> | Goal deposits: <strong>{{ score_data.pillars.discipline.details.contributions_count }}</strong>
+                        </span>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Explainability Factors Breakdown -->
+        <section class="apple-card" style="margin-bottom: 28px;">
+            <div style="margin-bottom: 18px;">
+                <span class="apple-sublabel">{{ labels.factors_title }}</span>
+                <h2 class="apple-title-card">Traceable Explainability Breakdown</h2>
+                <p class="apple-muted" style="font-size: 0.88rem;">Transparent logic explaining how your recorded behavior directly shaped each factor.</p>
+            </div>
+
+            <div style="display: flex; flex-direction: column;">
+                {% for factor in score_data.factors %}
+                <div class="factor-item {{ factor.impact }}">
+                    <div style="font-size: 1.2rem; line-height: 1;">
+                        {% if factor.impact == 'positive' %}✓{% elif factor.impact == 'negative' %}⚠️{% else %}ℹ️{% endif %}
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; flex-wrap: wrap; gap: 6px;">
+                            <strong style="color: var(--apple-label); font-size: 0.95rem;">{{ factor.title_en }}</strong>
+                            <span class="factor-badge" style="background: {% if factor.impact == 'positive' %}var(--apple-green-soft); color: var(--apple-green-text);{% elif factor.impact == 'negative' %}var(--apple-red-soft); color: var(--apple-red-text);{% else %}var(--apple-blue-soft); color: var(--apple-blue);{% endif %}">
+                                {% if factor.impact == 'positive' %}Positive Impact{% elif factor.impact == 'negative' %}Negative Impact{% else %}Neutral{% endif %}
+                            </span>
+                        </div>
+                        <p style="margin: 0; font-size: 0.86rem; color: var(--apple-label-secondary); line-height: 1.5;">
+                            {{ factor.reason_en }}
+                        </p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Recommendations Section -->
+        <section class="apple-card" style="margin-bottom: 28px;">
+            <div style="margin-bottom: 18px;">
+                <span class="apple-sublabel">{{ labels.recommendations_title }}</span>
+                <h2 class="apple-title-card">Actionable Roadmap for Standing Enhancement</h2>
+                <p class="apple-muted" style="font-size: 0.88rem;">Targeted steps to reinforce your financial solvency and maintain pristine Shariah compliance.</p>
+            </div>
+
+            {% for rec in score_data.recommendations %}
+            <div class="recommendation-card priority-{{ rec.priority }}">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <strong style="color: var(--apple-label); font-size: 0.96rem;">{{ rec.title_en }}</strong>
+                    <span class="weight-tag">{% if rec.priority == 'high' %}High Priority{% elif rec.priority == 'medium' %}Medium Priority{% else %}Advisory{% endif %}</span>
+                </div>
+                <p style="margin: 0; font-size: 0.87rem; color: var(--apple-label-secondary); line-height: 1.5;">
+                    {{ rec.action_en }}
+                </p>
+            </div>
+            {% endfor %}
+        </section>
+
+        <!-- Disclaimer -->
+        <footer class="disclaimer-card">
+            <strong style="display: block; color: var(--apple-label); margin-bottom: 4px;">
+                {{ labels.disclaimer_title }}
+            </strong>
+            {{ score_data.disclaimer.en }}
+        </footer>
+    </main>
+</body>
+</html>
