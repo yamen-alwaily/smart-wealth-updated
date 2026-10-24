@@ -1,8 +1,12 @@
+import base64
+import hashlib
 import io
 import os
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 TEST_DATABASE = Path(tempfile.gettempdir()) / "smart_wealth_test.db"
 if TEST_DATABASE.exists():
@@ -12,6 +16,15 @@ os.environ["SECRET_KEY"] = "test-secret-key"
 
 from app import app  # noqa: E402
 from database import get_connection  # noqa: E402
+from fath_client import (  # noqa: E402
+    FathAuthError,
+    FathConnectionError,
+    build_authorization_url,
+    exchange_code_for_token,
+    fetch_accounts,
+    fetch_transactions,
+    generate_pkce_pair,
+)
 from ml import classification_metrics  # noqa: E402
 
 
@@ -188,17 +201,19 @@ class SmartWealthTestCase(unittest.TestCase):
     def test_monthly_summary_and_budget_warning(self):
         self._register_and_login()
         token = self._csrf_token("/")
+        month_start = date.today().replace(day=1).isoformat()
+        tx_date = date.today().replace(day=5).isoformat()
         for description, amount in (("Salary", "1000"), ("Lunch", "-90")):
             self.client.post(
                 "/",
                 data={
-                    "description": description, "amount": amount, "transaction_date": "2026-09-05",
+                    "description": description, "amount": amount, "transaction_date": tx_date,
                     "category": "Food & Coffee" if amount.startswith("-") else "Income", "csrf_token": token,
                 },
             )
         self.client.post(
             "/budgets",
-            data={"category": "Food & Coffee", "amount": "100", "period_start": "2026-09-01", "csrf_token": token},
+            data={"category": "Food & Coffee", "amount": "100", "period_start": month_start, "csrf_token": token},
         )
         response = self.client.get("/")
         self.assertIn("ملخص هذا الشهر".encode(), response.data)
@@ -262,10 +277,15 @@ class SmartWealthTestCase(unittest.TestCase):
     def test_insights_compare_months_detect_recurring_payments_and_calculate_what_if(self):
         self._register_and_login()
         token = self._csrf_token("/")
+        curr_first = date.today().replace(day=1)
+        prev_first = (curr_first - timedelta(days=1)).replace(day=1)
+        prev_day5 = prev_first.replace(day=5).isoformat()
+        curr_day5 = curr_first.replace(day=5).isoformat()
+        curr_day6 = curr_first.replace(day=6).isoformat()
         transactions = (
-            ("Streaming Service", "-50", "2026-08-05", "Bills & Utilities"),
-            ("Streaming Service", "-50", "2026-09-05", "Bills & Utilities"),
-            ("Groceries", "-200", "2026-09-06", "Food & Coffee"),
+            ("Streaming Service", "-50", prev_day5, "Bills & Utilities"),
+            ("Streaming Service", "-50", curr_day5, "Bills & Utilities"),
+            ("Groceries", "-200", curr_day6, "Food & Coffee"),
         )
         for description, amount, transaction_date, category in transactions:
             self.client.post(
@@ -325,6 +345,140 @@ class SmartWealthTestCase(unittest.TestCase):
         self._register_and_login()
         response = self.client.post("/api/sync-bank")
         self.assertEqual(response.status_code, 400)
+
+    def test_fath_pkce_generation_and_authorization_url(self):
+        verifier, challenge = generate_pkce_pair()
+        expected_challenge = (
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+            .decode("ascii")
+            .rstrip("=")
+        )
+        self.assertEqual(challenge, expected_challenge)
+        self.assertNotIn("=", challenge)
+
+        auth_url = build_authorization_url(challenge, state="demo_state")
+        self.assertIn("http://localhost:5001/oauth/authorize?", auth_url)
+        self.assertIn("client_id=smart_wealth_client", auth_url)
+        self.assertIn("redirect_uri=http%3A%2F%2Flocalhost%3A5002%2Foauth%2Ffath%2Fcallback", auth_url)
+        self.assertIn("scope=accounts%3Aread+balances%3Aread+transactions%3Aread", auth_url)
+        self.assertIn(f"code_challenge={challenge}", auth_url)
+        self.assertIn("code_challenge_method=S256", auth_url)
+
+    def test_fath_connect_callback_and_idempotent_sync_flow(self):
+        self._register_and_login()
+
+        # 1. Start PKCE OAuth flow at /connect/fath
+        connect_res = self.client.get("/connect/fath")
+        self.assertEqual(connect_res.status_code, 302)
+        self.assertIn("/oauth/authorize", connect_res.headers["Location"])
+        with self.client.session_transaction() as sess:
+            self.assertIn("fath_code_verifier", sess)
+
+        mock_accounts_payload = {
+            "data": [
+                {
+                    "accountId": 101,
+                    "bankName": {"ar": "مصرف الراجحي", "en": "Al Rajhi Bank"},
+                    "iban": "SA4480000000608010167519",
+                    "accountType": "checking",
+                    "currency": "SAR",
+                }
+            ]
+        }
+        mock_txns_payload = {
+            "data": [
+                {
+                    "transactionId": 5001,
+                    "accountId": 101,
+                    "amount": 15000.0,
+                    "creditDebitIndicator": "Credit",
+                    "bookingDateTime": "2026-09-27",
+                    "description": {"ar": "إيداع راتب شهري", "en": "Monthly Salary Deposit"},
+                    "merchant": {"ar": "أرامكو السعودية", "en": "Saudi Aramco"},
+                    "category": "Income",
+                    "referenceNumber": "FATH-REF-5001",
+                },
+                {
+                    "transactionId": 5002,
+                    "accountId": 101,
+                    "amount": 85.5,
+                    "creditDebitIndicator": "Debit",
+                    "bookingDateTime": "2026-09-28",
+                    "description": {"ar": "طلب هنقرستيشن", "en": "HungerStation Order"},
+                    "merchant": {"ar": "هنقرستيشن", "en": "HungerStation"},
+                    "category": "Food & Coffee",
+                    "referenceNumber": "FATH-REF-5002",
+                },
+            ]
+        }
+
+        mock_token_resp = MagicMock(status_code=200)
+        mock_token_resp.json.return_value = {"access_token": "fath_at_test_token_123"}
+
+        mock_acc_resp = MagicMock(status_code=200)
+        mock_acc_resp.json.return_value = mock_accounts_payload
+
+        mock_tx_resp = MagicMock(status_code=200)
+        mock_tx_resp.json.return_value = mock_txns_payload
+
+        with patch("fath_client.requests.post", return_value=mock_token_resp) as mock_post, patch(
+            "fath_client.requests.get", side_effect=[mock_acc_resp, mock_tx_resp, mock_acc_resp, mock_tx_resp]
+        ):
+            # 2. Callback exchanges auth_code for token and redirects to /connect/fath/sync
+            cb_res = self.client.get("/oauth/fath/callback?code=valid_auth_code_xyz")
+            self.assertEqual(cb_res.status_code, 302)
+            self.assertEqual(cb_res.headers["Location"], "/connect/fath/sync")
+            mock_post.assert_called_once()
+
+            # 3. First sync imports 2 transactions (1 positive Credit, 1 negative Debit)
+            sync_res_1 = self.client.get("/connect/fath/sync", follow_redirects=True)
+            self.assertEqual(sync_res_1.status_code, 200)
+            self.assertIn("تم ربط حسابك البنكي وجلب المعاملات بنجاح".encode(), sync_res_1.data)
+            self.assertIn("مرتبط ✓".encode(), sync_res_1.data)
+
+            with get_connection() as connection:
+                txs = connection.execute(
+                    "SELECT * FROM transactions WHERE source = 'fath_open_banking' ORDER BY transaction_date ASC"
+                ).fetchall()
+                self.assertEqual(len(txs), 2)
+                self.assertEqual(txs[0]["amount"], 15000.0)
+                self.assertEqual(txs[0]["type"], "income")
+                self.assertEqual(txs[1]["amount"], -85.5)
+                self.assertEqual(txs[1]["type"], "expense")
+
+            # 4. Second sync is idempotent (0 duplicates inserted)
+            sync_res_2 = self.client.get("/connect/fath/sync", follow_redirects=True)
+            self.assertEqual(sync_res_2.status_code, 200)
+            with get_connection() as connection:
+                count_after = connection.execute(
+                    "SELECT COUNT(*) FROM transactions WHERE source = 'fath_open_banking'"
+                ).fetchone()[0]
+                self.assertEqual(count_after, 2)
+
+            # 5. Disconnect clears session token
+            csrf = self._csrf_token("/")
+            disc_res = self.client.post("/connect/fath/disconnect", data={"csrf_token": csrf}, follow_redirects=True)
+            self.assertEqual(disc_res.status_code, 200)
+            self.assertIn("ربط حساب عبر فتح ←".encode(), disc_res.data)
+
+    def test_fath_error_handling_connection_and_expired_token(self):
+        self._register_and_login()
+        with self.client.session_transaction() as sess:
+            sess["fath_access_token"] = "expired_or_offline_token"
+
+        # 1. Connection error flashes bilingual warning and redirects to dashboard
+        with patch("app.fetch_accounts", side_effect=FathConnectionError("Fath offline")):
+            res = self.client.get("/connect/fath/sync", follow_redirects=True)
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("تعذر الاتصال بخادم فتح. تأكد من تشغيله على المنفذ 5001".encode(), res.data)
+
+        # 2. Expired token (401 FathAuthError) clears token and redirects to /connect/fath
+        with patch("app.fetch_accounts", side_effect=FathAuthError("Token expired")):
+            res_auth = self.client.get("/connect/fath/sync")
+            self.assertEqual(res_auth.status_code, 302)
+            self.assertEqual(res_auth.headers["Location"], "/connect/fath")
+            with self.client.session_transaction() as sess:
+                self.assertNotIn("fath_access_token", sess)
 
 
 if __name__ == "__main__":

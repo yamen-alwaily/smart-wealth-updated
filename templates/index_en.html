@@ -448,6 +448,31 @@
             </article>
         </section>
 
+        <!-- Fath Open Banking Integration Card -->
+        <article class="apple-card" id="fathLinkCard" style="margin-bottom:20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
+            <div style="display:flex; align-items:center; gap:14px;">
+                <div style="width:44px; height:44px; border-radius:var(--radius-md); background:var(--apple-green-soft); color:var(--apple-green-text); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
+                </div>
+                <div>
+                    <h2 style="font-size:1.15rem; font-weight:700; margin:0;">Link Bank Account (Fath)</h2>
+                    <span class="apple-muted" style="font-size:0.84rem; display:block; margin-top:2px;">Auto-import transactions via Saudi Open Banking (SAMA AIS)</span>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                {% if session.get('fath_access_token') %}
+                    <span class="status-chip good">Connected ✓</span>
+                    <a href="{{ url_for('sync_fath') }}" class="apple-btn apple-btn-primary apple-btn-sm">Sync Now</a>
+                    <form action="{{ url_for('disconnect_fath') }}" method="POST" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="apple-btn apple-btn-danger apple-btn-sm">Disconnect</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('connect_fath') }}" class="apple-btn apple-btn-primary apple-btn-sm">Connect via Fath →</a>
+                {% endif %}
+            </div>
+        </article>
+
         <!-- Main Hub: Left Transactions Ledger (60%) vs Right Operations Stack (40%) -->
         <section class="dashboard-main-hub">
             <!-- Left Column: Transactions Ledger -->

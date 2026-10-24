@@ -1,0 +1,44 @@
+services:
+  fath:
+    build:
+      context: ../fath_project
+      dockerfile: Dockerfile
+    container_name: fath-sandbox
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      - FATH_SECRET_KEY=production-sandbox-secret-key-32chars
+      - FATH_TOKEN_TTL=3600
+      - FATH_DB_PATH=/app/data_volume/fath.db
+      - PORT=5001
+      - HOST=0.0.0.0
+    volumes:
+      - fath-data:/app/data_volume
+
+  smart_wealth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart-wealth
+    restart: unless-stopped
+    ports:
+      - "5002:5002"
+    environment:
+      - SECRET_KEY=${SECRET_KEY:-smart-wealth-production-secret-key-32chars}
+      - SMART_WEALTH_DATABASE=/data/finance.db
+      - SESSION_COOKIE_SECURE=false
+      - PORT=5002
+      - FATH_INTERNAL_URL=http://fath:5001
+      - FATH_PUBLIC_URL=http://localhost:5001
+      - FATH_REDIRECT_URI=http://localhost:5002/oauth/fath/callback
+    volumes:
+      - smart-wealth-data:/data
+    depends_on:
+      - fath
+
+volumes:
+  fath-data:
+    name: fath-data
+  smart-wealth-data:
+    name: smart-wealth-data

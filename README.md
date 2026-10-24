@@ -1,19 +1,25 @@
 # Smart Wealth | الذكاء المالي
 
-[![Tests](https://github.com/yamen/smart-wealth/actions/workflows/tests.yml/badge.svg)](https://github.com/yamen/smart-wealth/actions/workflows/tests.yml)
+[![Tests](https://github.com/yamen-alwaily/smart-wealth/actions/workflows/tests.yml/badge.svg)](https://github.com/yamen-alwaily/smart-wealth/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)
 ![Framework](https://img.shields.io/badge/framework-Flask%203.1-black.svg)
 ![UI](https://img.shields.io/badge/design-Apple%20Human%20Interface-0071e3.svg)
 ![Bilingual](https://img.shields.io/badge/i18n-Arabic%20(RTL)%20%7C%20English%20(LTR)-success.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)
 
-A full-stack, production-grade personal finance dashboard engineered with **Flask**, **SQLite**, and an **Apple-inspired Human Interface Design system**. Features complete **bilingual parity (Arabic RTL & English LTR)**, local privacy-first machine learning models, bank statement imports with preview validation, automated categorization, and responsive mobile-first views.
+A full-stack, production-grade personal finance dashboard engineered with **Flask**, **SQLite**, and an **Apple-inspired Human Interface Design system**. Features complete **bilingual parity (Arabic RTL & English LTR)**, live **SAMA Open Banking OAuth 2.0 + PKCE integration**, local privacy-first machine learning models, bank statement imports with preview validation, automated categorization, and responsive mobile-first views.
 
-> **Portfolio Project:** Designed for personal wealth tracking. Mock Open Banking endpoints demonstrate secure consent-scoped financial data APIs without connecting to live banking institutions.
+> **Open Banking Ecosystem & Standalone Ready:** Smart Wealth integrates directly as a registered **OAuth 2.0 + PKCE (RFC 7636) AISP client** with **[Fath (فتح) — Saudi Open Banking Sandbox](https://github.com/yamen-alwaily/fath)** over SAMA AIS endpoints (`accounts:read`, `balances:read`, `transactions:read`), while also remaining **100% functional standalone** via CSV statement imports and manual ledger entry.
 
 ---
 
 ## Highlights & Key Features
+
+### 🔗 Live SAMA Open Banking Integration (Fath AISP Client)
+- **RFC 7636 PKCE (`S256`) Handshake**: Cryptographic `code_verifier` and `code_challenge` generation in `fath_client.py` with CSRF `state` verification and isolated session cookie scoping (`smart_wealth_session` on port `5002` vs. Fath on port `5001`).
+- **Granular SAMA Consent & Token Lifecycle**: Redirects users to Fath's bilingual authorization portal (`/oauth/authorize`) to approve `accounts:read`, `balances:read`, and `transactions:read` scopes for any Saudi customer archetype, exchanging the single-use authorization code for a scoped Bearer token and supporting instant token revocation (`/oauth/revoke`).
+- **Idempotent Ledger & Balance Synchronization**: Pulls live Saudi bank accounts (IBAN, bank name, account type, booked balance) and up to 100 transactions per account, enforcing `UNIQUE(user_id, source, external_id)` (`source='fath_open_banking'`) so repeated syncs never duplicate entries.
+- **End-to-End Analytics Pipeline**: Automatically maps Fath's `Credit`/`Debit` indicators into signed ledger amounts (`+` income / `-` expense) and runs Smart Wealth's keyword categorization engine so synced bank activity immediately feeds the **Shariah Credit Score Engine** and **Local ML Insights**.
 
 ### 🎨 Apple Human Interface Design & Mobile Responsiveness
 - **Tactile Glassmorphism**: Translucent frosted-glass headers (`backdrop-filter: blur(20px)`), subtle borders, soft pastels, and refined light-mode depth.
@@ -76,6 +82,20 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 | :---: | :---: |
 | <img src="screenshots/09_shariah_credit_score_mobile_arabic.png" width="300" alt="Shariah Score Mobile Arabic" /> | ![Shariah Screening Audit](screenshots/11_shariah_screening_audit_flagged.png) |
 
+### 🔗 Fath (فتح) Open Banking OAuth 2.0 + PKCE Flow
+
+| Unconnected Dashboard Card (Arabic RTL) | Unconnected Dashboard Card (English LTR) |
+| :---: | :---: |
+| ![Fath Unconnected AR](screenshots/12_fath_integration_unconnected_ar.png) | ![Fath Unconnected EN](screenshots/13_fath_integration_unconnected_en.png) |
+
+| Fath OAuth 2.0 Consent Screen (Arabic RTL) | Fath OAuth 2.0 Consent Screen (English LTR) |
+| :---: | :---: |
+| ![Fath OAuth Consent AR](screenshots/14_fath_oauth_consent_smart_wealth_ar.png) | ![Fath OAuth Consent EN](screenshots/15_fath_oauth_consent_smart_wealth_en.png) |
+
+| Connected & Synced Ledger (Arabic RTL) | Connected & Synced Ledger (English LTR) |
+| :---: | :---: |
+| ![Fath Connected Synced AR](screenshots/16_fath_integration_connected_synced_ar.png) | ![Fath Connected Synced EN](screenshots/17_fath_integration_connected_synced_en.png) |
+
 ---
 
 ## Architecture
@@ -83,7 +103,9 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 ```mermaid
 graph TD
     User([User Device - Mobile / Desktop]) -->|Bilingual RTL / LTR| WebApp[Apple Human Interface UI]
-    WebApp -->|CSRF & Session Hardening| AppRoutes[Flask Application Layer]
+    WebApp -->|CSRF & Session Hardening| AppRoutes[Flask Application Layer - Port 5002]
+    FathSandbox([Fath Open Banking Sandbox - Port 5001]) <-->|OAuth 2.0 PKCE & SAMA AIS| FathClient[fath_client.py AISP Bridge]
+    AppRoutes <--> FathClient
     AppRoutes --> Auth[Authentication & User Isolation]
     AppRoutes --> FinanceSvc[Financial Calculations & Budget Engine]
     AppRoutes --> ShariahSvc[Shariah Credit Engine: 4 Pillars & Explainability]
@@ -104,25 +126,33 @@ cp .env.example .env
 python app.py
 ```
 
-Open `http://127.0.0.1:5001`.
+Open `http://127.0.0.1:5002` (or `http://localhost:5002`).
 
 For local HTTP development, keep `SESSION_COOKIE_SECURE=false`. Set it to `true` in an HTTPS deployment.
 
 ## Run with Docker
 
 1. Create `.env` from `.env.example` and replace `SECRET_KEY` with a long random value.
-2. Build and start the service:
+2. Build and start the standalone service:
 
 ```sh
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:5001`. The named `smart-wealth-data` volume stores `finance.db` outside the container lifecycle. The production container uses Gunicorn, a non-root user, secure cookies, and `/health` for health checks.
+Open `http://127.0.0.1:5002`. The named `smart-wealth-data` volume stores `finance.db` outside the container lifecycle. The production container uses Gunicorn, a non-root user, secure cookies, and `/health` for health checks.
 
 To stop the container without deleting financial data:
 
 ```sh
 docker compose down
+```
+
+### Launch Unified Ecosystem (Fath ASPSP + Smart Wealth AISP)
+
+To launch both **Fath** (`http://localhost:5001`) and **Smart Wealth** (`http://localhost:5002`) together on a shared bridge network:
+
+```sh
+docker compose -f docker-compose.root.yml up --build
 ```
 
 ## CSV import format

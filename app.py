@@ -13,6 +13,16 @@ from flask import Flask, Response, abort, flash, jsonify, redirect, render_templ
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_connection, init_db, log_event
+from fath_client import (
+    FathAuthError,
+    FathConnectionError,
+    build_authorization_url,
+    exchange_code_for_token,
+    fetch_accounts,
+    fetch_transactions,
+    generate_pkce_pair,
+    revoke_token,
+)
 from ml import detect_expense_anomalies, evaluate_classifier, forecast_monthly_expenses
 from shariah_score import compute_shariah_credit_score
 
@@ -21,6 +31,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_NAME="smart_wealth_session",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
@@ -1054,6 +1065,253 @@ def sync_bank():
     return jsonify({"status": "success", "imported": imported, "skipped": skipped})
 
 
+@app.route("/connect/fath")
+@login_required
+def connect_fath():
+    code_verifier, code_challenge = generate_pkce_pair()
+    session["fath_code_verifier"] = code_verifier
+    return redirect(build_authorization_url(code_challenge))
+
+
+@app.route("/oauth/fath/callback")
+@login_required
+def oauth_fath_callback():
+    language = _current_language()
+    if request.args.get("error"):
+        flash(
+            "تم رفض أو إلغاء تفويض الربط البنكي عبر فتح."
+            if language == "ar"
+            else "Bank account authorization via Fath was denied or cancelled.",
+            "error",
+        )
+        return redirect(url_for("dashboard"))
+
+    code = request.args.get("code", "").strip()
+    code_verifier = session.pop("fath_code_verifier", None)
+    if not code or not code_verifier:
+        flash(
+            "رمز التفويض غير صالح أو مفقود. يرجى إعادة المحاولة."
+            if language == "ar"
+            else "Authorization code or PKCE verifier is missing. Please try again.",
+            "error",
+        )
+        return redirect(url_for("dashboard"))
+
+    try:
+        access_token = exchange_code_for_token(code, code_verifier)
+    except FathConnectionError:
+        flash(
+            "تعذر الاتصال بخادم فتح. تأكد من تشغيله على المنفذ 5001"
+            if language == "ar"
+            else "Could not connect to Fath server. Make sure it is running on port 5001",
+            "error",
+        )
+        return redirect(url_for("dashboard"))
+    except FathAuthError:
+        session.pop("fath_access_token", None)
+        return redirect(url_for("connect_fath"))
+
+    session["fath_access_token"] = access_token
+    with get_connection() as connection:
+        log_event(connection, session["user_id"], "fath_oauth_connected", "smart_wealth_client")
+    return redirect(url_for("sync_fath"))
+
+
+@app.route("/connect/fath/sync")
+@login_required
+def sync_fath():
+    language = _current_language()
+    access_token = session.get("fath_access_token")
+    if not access_token:
+        return redirect(url_for("connect_fath"))
+
+    try:
+        fath_accounts = fetch_accounts(access_token)
+        account_txns_pairs: list[tuple[dict[str, object], list[dict[str, object]]]] = []
+        for fath_acc in fath_accounts:
+            fath_acc_id = fath_acc.get("accountId") or fath_acc.get("id")
+            txns = fetch_transactions(access_token, fath_acc_id) if fath_acc_id is not None else []
+            account_txns_pairs.append((fath_acc, txns))
+    except FathConnectionError:
+        flash(
+            "تعذر الاتصال بخادم فتح. تأكد من تشغيله على المنفذ 5001"
+            if language == "ar"
+            else "Could not connect to Fath server. Make sure it is running on port 5001",
+            "error",
+        )
+        return redirect(url_for("dashboard"))
+    except FathAuthError:
+        session.pop("fath_access_token", None)
+        return redirect(url_for("connect_fath"))
+
+    user_id = session["user_id"]
+    imported = skipped = 0
+
+    with get_connection() as connection:
+        for fath_acc, fath_txns in account_txns_pairs:
+            bank_obj = fath_acc.get("bankName")
+            if isinstance(bank_obj, dict):
+                bank_name = bank_obj.get(language) or bank_obj.get("en") or bank_obj.get("ar") or "Fath Bank"
+            else:
+                bank_name = str(bank_obj or fath_acc.get("name") or "Fath Bank")
+
+            iban = str(fath_acc.get("iban") or "").strip()
+            iban_suffix = f" ({iban[-4:]})" if len(iban) >= 4 else ""
+            account_name = f"{bank_name}{iban_suffix}"[:60]
+
+            raw_type = str(fath_acc.get("accountType") or "checking").lower()
+            sw_account_type = raw_type if raw_type in {"checking", "savings", "cash"} else "checking"
+            currency = str(fath_acc.get("currency") or "SAR")
+
+            existing_acc = None
+            if iban_suffix:
+                existing_acc = connection.execute(
+                    "SELECT id FROM accounts WHERE user_id = ? AND (name = ? OR name LIKE ?)",
+                    (user_id, account_name, f"%{iban_suffix}"),
+                ).fetchone()
+            if not existing_acc:
+                existing_acc = connection.execute(
+                    "SELECT id FROM accounts WHERE user_id = ? AND name = ?",
+                    (user_id, account_name),
+                ).fetchone()
+
+            if existing_acc:
+                sw_account_id = existing_acc["id"]
+            else:
+                acc_cursor = connection.execute(
+                    """
+                    INSERT INTO accounts (user_id, name, account_type, currency, opening_balance_cents)
+                    VALUES (?, ?, ?, ?, 0)
+                    """,
+                    (user_id, account_name, sw_account_type, currency),
+                )
+                sw_account_id = acc_cursor.lastrowid
+
+            for txn in fath_txns:
+                try:
+                    raw_amount = float(txn.get("amount", 0))
+                except (TypeError, ValueError):
+                    skipped += 1
+                    continue
+                if not math.isfinite(raw_amount) or raw_amount == 0:
+                    skipped += 1
+                    continue
+
+                indicator = str(txn.get("creditDebitIndicator") or txn.get("type") or "Debit").strip().lower()
+                if indicator == "credit" or (indicator not in {"debit", "credit"} and raw_amount > 0):
+                    signed_amount = abs(raw_amount)
+                    tx_type = "income"
+                else:
+                    signed_amount = -abs(raw_amount)
+                    tx_type = "expense"
+
+                desc_obj = txn.get("description")
+                if isinstance(desc_obj, dict):
+                    description = (desc_obj.get(language) or desc_obj.get("en") or desc_obj.get("ar") or "").strip()
+                    search_desc = f"{desc_obj.get('en', '')} {desc_obj.get('ar', '')}".strip()
+                else:
+                    description = str(desc_obj or "").strip()
+                    search_desc = description
+                description = (description or "Fath Open Banking Transaction")[:120]
+
+                merch_obj = txn.get("merchant")
+                if isinstance(merch_obj, dict):
+                    merchant = (merch_obj.get(language) or merch_obj.get("en") or merch_obj.get("ar") or description).strip()
+                else:
+                    merchant = str(merch_obj or description).strip()
+                merchant = (merchant or description)[:120]
+
+                raw_date = str(txn.get("bookingDateTime") or txn.get("transaction_date") or date.today().isoformat())[:10]
+                try:
+                    date.fromisoformat(raw_date)
+                except ValueError:
+                    raw_date = date.today().isoformat()
+
+                fath_cat = str(txn.get("category") or "")
+                if fath_cat in CATEGORIES:
+                    category = fath_cat
+                else:
+                    category = categorize_transaction(f"{search_desc} {merchant}")
+                    if category == "Other" and tx_type == "income":
+                        category = "Income"
+
+                txn_id = txn.get("transactionId") or txn.get("id") or ""
+                external_id = str(txn.get("referenceNumber") or txn.get("external_id") or f"fath-{txn_id}")[:120]
+
+                existing_tx = connection.execute(
+                    "SELECT 1 FROM transactions WHERE user_id = ? AND external_id = ?",
+                    (user_id, external_id),
+                ).fetchone()
+                if existing_tx:
+                    skipped += 1
+                    continue
+
+                cursor = connection.execute(
+                    """
+                    INSERT OR IGNORE INTO transactions
+                        (user_id, account_id, description, merchant, amount, category, type, transaction_date, source, external_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'fath_open_banking', ?)
+                    """,
+                    (
+                        user_id,
+                        sw_account_id,
+                        description,
+                        merchant,
+                        signed_amount,
+                        category,
+                        tx_type,
+                        raw_date,
+                        external_id,
+                    ),
+                )
+                if cursor.rowcount:
+                    imported += 1
+                else:
+                    skipped += 1
+
+        connection.execute(
+            """
+            INSERT INTO import_batches (user_id, source, total_rows, imported_count, skipped_count, status)
+            VALUES (?, 'fath_open_banking', ?, ?, ?, 'completed')
+            """,
+            (user_id, imported + skipped, imported, skipped),
+        )
+        log_event(
+            connection,
+            user_id,
+            "fath_bank_synced",
+            f"accounts={len(account_txns_pairs)}, imported={imported}, skipped={skipped}",
+        )
+
+    flash(
+        "تم ربط حسابك البنكي وجلب المعاملات بنجاح"
+        if language == "ar"
+        else "Bank account linked and transactions synced successfully",
+        "success",
+    )
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/connect/fath/disconnect", methods=["POST"])
+@login_required
+@csrf_protected
+def disconnect_fath():
+    access_token = session.pop("fath_access_token", None)
+    session.pop("fath_code_verifier", None)
+    if access_token:
+        revoke_token(access_token)
+    with get_connection() as connection:
+        log_event(connection, session["user_id"], "fath_oauth_disconnected", "smart_wealth_client")
+    language = _current_language()
+    flash(
+        "تم فصل الحساب البنكي المرتبط عبر فتح."
+        if language == "ar"
+        else "Fath bank account disconnected.",
+        "success",
+    )
+    return redirect(url_for("dashboard"))
+
+
 @app.route("/export")
 @login_required
 def export_csv():
@@ -1078,4 +1336,4 @@ def export_csv():
 
 
 if __name__ == "__main__":
-    app.run(port=5001)
+    app.run(port=int(os.environ.get("PORT", 5002)))
