@@ -480,6 +480,107 @@ class SmartWealthTestCase(unittest.TestCase):
             with self.client.session_transaction() as sess:
                 self.assertNotIn("fath_access_token", sess)
 
+    def test_postgres_query_translator_and_ddl_generation(self):
+        from database import (
+            SQLITE_SCHEMA_SQL,
+            is_postgres_url,
+            normalize_postgres_url,
+            translate_ddl_for_postgres,
+            translate_sql_for_postgres,
+        )
+
+        # 1. URL detection and scheme normalization
+        self.assertTrue(is_postgres_url("postgresql://smartwealth:secret@postgres:5432/smartwealth"))
+        self.assertTrue(is_postgres_url("postgres://smartwealth:secret@localhost:5432/smartwealth"))
+        self.assertFalse(is_postgres_url("sqlite:///finance.db"))
+        self.assertFalse(is_postgres_url(""))
+        self.assertEqual(
+            normalize_postgres_url("postgres://user:pass@host:5432/db"),
+            "postgresql://user:pass@host:5432/db",
+        )
+
+        # 2. Placeholder translation (? -> %s) while preserving ? inside string literals
+        q_sql = "SELECT * FROM transactions WHERE user_id = ? AND description = 'Why?' AND amount < ?"
+        self.assertEqual(
+            translate_sql_for_postgres(q_sql),
+            "SELECT * FROM transactions WHERE user_id = %s AND description = 'Why?' AND amount < %s",
+        )
+
+        # 3. INSERT OR IGNORE -> INSERT INTO ... ON CONFLICT DO NOTHING
+        ignore_sql = (
+            "INSERT OR IGNORE INTO transactions (user_id, description, amount, source, external_id) "
+            "VALUES (?, ?, ?, 'fath_open_banking', ?)"
+        )
+        translated_ignore = translate_sql_for_postgres(ignore_sql)
+        self.assertEqual(
+            translated_ignore,
+            "INSERT INTO transactions (user_id, description, amount, source, external_id) "
+            "VALUES (%s, %s, %s, 'fath_open_banking', %s) ON CONFLICT DO NOTHING",
+        )
+
+        # 4. Plain INSERT appends RETURNING id when requested
+        insert_sql = "INSERT INTO users (username, password_hash) VALUES (?, ?)"
+        self.assertEqual(
+            translate_sql_for_postgres(insert_sql, append_returning_id=True),
+            "INSERT INTO users (username, password_hash) VALUES (%s, %s) RETURNING id",
+        )
+
+        # 5. PRAGMA statements are ignored on PostgreSQL
+        self.assertEqual(translate_sql_for_postgres("PRAGMA foreign_keys = ON"), "")
+
+        # 6. strftime('%Y-%m', col) -> substr(col, 1, 7)
+        date_sql = "SELECT strftime('%Y-%m', transaction_date) AS ym FROM transactions WHERE user_id = ?"
+        self.assertEqual(
+            translate_sql_for_postgres(date_sql),
+            "SELECT substr(transaction_date, 1, 7) AS ym FROM transactions WHERE user_id = %s",
+        )
+
+        # 7. PostgreSQL DDL syntax generation
+        pg_ddl = translate_ddl_for_postgres(SQLITE_SCHEMA_SQL)
+        self.assertNotIn("AUTOINCREMENT", pg_ddl)
+        self.assertIn("SERIAL PRIMARY KEY", pg_ddl)
+        self.assertIn("DOUBLE PRECISION", pg_ddl)
+        self.assertIn("UNIQUE(user_id, source, external_id)", pg_ddl)
+        self.assertIn("UNIQUE(user_id, category, period_start)", pg_ddl)
+
+    def test_postgres_connection_wrapper_and_hybrid_row_semantics(self):
+        from database import HybridRow, PostgresConnectionWrapper
+
+        # Verify HybridRow supports dict key, positional index, dict(row), and tuple(row)
+        row = HybridRow(["id", "username", "balance"], [42, "abdullah", 15000.50])
+        self.assertEqual(row["id"], 42)
+        self.assertEqual(row["username"], "abdullah")
+        self.assertEqual(row[0], 42)
+        self.assertEqual(row[2], 15000.50)
+        self.assertEqual(dict(row), {"id": 42, "username": "abdullah", "balance": 15000.50})
+        self.assertEqual(tuple(row), (42, "abdullah", 15000.50))
+
+        # Verify PostgresConnectionWrapper translates SQL, populates lastrowid, and commits in with-block
+        mock_raw_conn = MagicMock()
+        mock_cursor = MagicMock()
+        mock_cursor.rowcount = 1
+        mock_cursor.fetchone.return_value = (99,)
+        mock_raw_conn.cursor.return_value = mock_cursor
+
+        with PostgresConnectionWrapper(mock_raw_conn) as pg_conn:
+            cur = pg_conn.execute(
+                "INSERT INTO accounts (user_id, name, is_duplicate) VALUES (?, ?, ?)",
+                (1, "Al Rajhi Checking", True),
+            )
+            self.assertEqual(cur.lastrowid, 99)
+            self.assertEqual(cur.rowcount, 1)
+            mock_cursor.execute.assert_called_once_with(
+                "INSERT INTO accounts (user_id, name, is_duplicate) VALUES (%s, %s, %s) RETURNING id",
+                (1, "Al Rajhi Checking", 1),
+            )
+            # PRAGMA is a no-op
+            noop_cur = pg_conn.execute("PRAGMA foreign_keys = ON")
+            self.assertEqual(noop_cur.rowcount, 0)
+
+        mock_raw_conn.commit.assert_called_once()
+        mock_raw_conn.close.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
+

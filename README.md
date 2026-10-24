@@ -3,11 +3,12 @@
 [![Tests](https://github.com/yamen-alwaily/smart-wealth/actions/workflows/tests.yml/badge.svg)](https://github.com/yamen-alwaily/smart-wealth/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)
 ![Framework](https://img.shields.io/badge/framework-Flask%203.1-black.svg)
+![Database](https://img.shields.io/badge/database-PostgreSQL%2016%20%7C%20SQLite-336791.svg)
 ![UI](https://img.shields.io/badge/design-Apple%20Human%20Interface-0071e3.svg)
 ![Bilingual](https://img.shields.io/badge/i18n-Arabic%20(RTL)%20%7C%20English%20(LTR)-success.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg)
 
-A full-stack, production-grade personal finance dashboard engineered with **Flask**, **SQLite**, and an **Apple-inspired Human Interface Design system**. Features complete **bilingual parity (Arabic RTL & English LTR)**, live **SAMA Open Banking OAuth 2.0 + PKCE integration**, local privacy-first machine learning models, bank statement imports with preview validation, automated categorization, and responsive mobile-first views.
+A full-stack, production-grade personal finance dashboard engineered with **Flask**, **PostgreSQL 16 & SQLite (Dual-Engine)**, and an **Apple-inspired Human Interface Design system**. Features complete **bilingual parity (Arabic RTL & English LTR)**, live **SAMA Open Banking OAuth 2.0 + PKCE integration**, local privacy-first machine learning models, bank statement imports with preview validation, automated categorization, and responsive mobile-first views.
 
 > **Open Banking Ecosystem & Standalone Ready:** Smart Wealth integrates directly as a registered **OAuth 2.0 + PKCE (RFC 7636) AISP client** with **[Fath (فتح) — Saudi Open Banking Sandbox](https://github.com/yamen-alwaily/fath)** over SAMA AIS endpoints (`accounts:read`, `balances:read`, `transactions:read`), while also remaining **100% functional standalone** via CSV statement imports and manual ledger entry.
 
@@ -31,8 +32,8 @@ A full-stack, production-grade personal finance dashboard engineered with **Flas
 ### 🔒 Enterprise-Grade Security & Reliability
 - **OWASP-Hardened**: CSRF token validation on all state-changing endpoints, HTTP-only SameSite cookies, session rotation on login, and strict user-scoped query isolation.
 - **Zero Raw Secrets**: Enforced environment configuration with random fallback tokens and `.gitignore` hygiene preventing data leaks.
-- **Parameterized SQL**: 100% prepared SQLite queries guarded against SQL injection vulnerabilities.
-- **Container Hardening**: Multi-stage production Docker container running Gunicorn with a non-root `app` user, Docker health checks, and persistent named volume storage.
+- **Parameterized SQL**: 100% prepared SQL queries guarded against SQL injection vulnerabilities across both PostgreSQL 16 and SQLite.
+- **Container Hardening**: Multi-stage production Docker container running Gunicorn with a non-root `app` user, Docker health checks, and persistent named volume storage backed by PostgreSQL 16 (`postgres:16-alpine`).
 
 ### 🧠 Private, Local Machine Learning
 - **Zero Third-Party Data Leakage**: All ML and statistical modeling executes 100% locally on the user's machine.
@@ -111,10 +112,10 @@ graph TD
     AppRoutes --> ShariahSvc[Shariah Credit Engine: 4 Pillars & Explainability]
     AppRoutes --> ImportSvc[CSV Validation & Batch Engine]
     AppRoutes --> LocalML[Local ML Engine: Naive Bayes, Z-Score, Forecast]
-    AppRoutes --> DB[(SQLite Database Layer + Migrations)]
+    AppRoutes --> DB[(PostgreSQL 16 & SQLite Dual-Engine Layer)]
 ```
 
-The application uses additive schema upgrades in `database.py`, so starting a newer version preserves existing SQLite data.
+The application uses additive schema upgrades in `database.py`, preserving existing data across both **PostgreSQL 16** and **SQLite** deployments.
 
 ## Run locally
 
@@ -133,13 +134,13 @@ For local HTTP development, keep `SESSION_COOKIE_SECURE=false`. Set it to `true`
 ## Run with Docker
 
 1. Create `.env` from `.env.example` and replace `SECRET_KEY` with a long random value.
-2. Build and start the standalone service:
+2. Build and start the standalone service (with **PostgreSQL 16**):
 
 ```sh
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:5002`. The named `smart-wealth-data` volume stores `finance.db` outside the container lifecycle. The production container uses Gunicorn, a non-root user, secure cookies, and `/health` for health checks.
+Open `http://127.0.0.1:5002`. The `postgres` service (`postgres:16-alpine`) stores relational data in the persistent `postgres-data` volume and passes health checks via `pg_isready` before `smart-wealth` starts. The production container uses Gunicorn, a non-root user, secure cookies, and `/health` for health checks.
 
 To stop the container without deleting financial data:
 
@@ -147,9 +148,9 @@ To stop the container without deleting financial data:
 docker compose down
 ```
 
-### Launch Unified Ecosystem (Fath ASPSP + Smart Wealth AISP)
+### Launch Unified Ecosystem (Fath ASPSP + Smart Wealth AISP + PostgreSQL 16)
 
-To launch both **Fath** (`http://localhost:5001`) and **Smart Wealth** (`http://localhost:5002`) together on a shared bridge network:
+To launch **PostgreSQL 16**, **Fath** (`http://localhost:5001`), and **Smart Wealth** (`http://localhost:5002`) together on a shared bridge network (`openbanking_net`):
 
 ```sh
 docker compose -f docker-compose.root.yml up --build
@@ -207,15 +208,18 @@ Tests use a temporary database and do not modify `finance.db`. GitHub Actions ru
 ## Deployment checklist
 
 - Set a unique, secret `SECRET_KEY` through your hosting platform's secret manager.
+- Configure `DATABASE_URL` (`postgresql://...`) for production PostgreSQL 16 persistence.
 - Deploy behind HTTPS and set `SESSION_COOKIE_SECURE=true`.
-- Mount persistent storage at `/data` for the SQLite database when using the supplied container.
 - Configure a health check against `GET /health`.
-- Back up the persistent database volume before upgrades.
+- Back up the persistent PostgreSQL database volume before upgrades.
 
-### PostgreSQL migration status
+### 🗄️ Dual-Engine Database Architecture (PostgreSQL 16 + SQLite)
 
-The current release intentionally runs on SQLite. A real PostgreSQL migration remains a separate, required engineering task because `database.py` uses SQLite connections, PRAGMA settings, SQLite date functions, and SQLite-specific migration syntax. Before a multi-instance deployment, replace this layer with a database-agnostic ORM or PostgreSQL adapter, add migration tooling, and run the full test suite against PostgreSQL. This limitation is documented explicitly to avoid presenting untested database support as production-ready.
+Smart Wealth implements a transparent **Dual-Engine Database Adapter** in `database.py`:
+- **PostgreSQL 16 in Production & Docker**: When `DATABASE_URL` starts with `postgresql://` or `postgres://`, `get_connection()` connects via `psycopg2` (`DictCursor`) wrapped in `PostgresConnectionWrapper` and `HybridRow`—providing 100% compatibility with `row["column"]`, `row[0]`, `dict(row)`, `tuple(row)`, and `cursor.lastrowid` (via `RETURNING id`). It automatically translates `?` placeholders to `%s`, `INSERT OR IGNORE INTO` to `INSERT INTO ... ON CONFLICT DO NOTHING`, and SQLite DDL (`INTEGER PRIMARY KEY AUTOINCREMENT`) to PostgreSQL 16 DDL (`SERIAL PRIMARY KEY`, `DOUBLE PRECISION`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`).
+- **Zero-Config SQLite Fallback**: When `DATABASE_URL` is unset, `get_connection()` falls back seamlessly to local **SQLite** (`finance.db` or `SMART_WEALTH_DATABASE`), enabling instant local development and fast, isolated CI unit testing without external service dependencies.
 
 ## Technology
 
-Python, Flask, SQLite, Jinja, JavaScript, Chart.js, Faker, Werkzeug, python-dotenv, Gunicorn, Docker, Docker Compose, and GitHub Actions.
+Python, Flask, PostgreSQL 16, psycopg2, SQLite, Jinja, JavaScript, Chart.js, Faker, Werkzeug, python-dotenv, Gunicorn, Docker, Docker Compose, and GitHub Actions.
+

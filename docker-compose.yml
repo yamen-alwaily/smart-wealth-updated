@@ -1,15 +1,36 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smartwealth
+      POSTGRES_PASSWORD: smartwealth_secret
+      POSTGRES_DB: smartwealth
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartwealth -d smartwealth"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   smart-wealth:
     build: .
     ports:
       - "5002:5002"
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DATABASE_URL: postgresql://smartwealth:smartwealth_secret@postgres:5432/smartwealth
       SMART_WEALTH_DATABASE: /data/finance.db
       SESSION_COOKIE_SECURE: "true"
     volumes:
       - smart-wealth-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
+  postgres-data:
   smart-wealth-data:
+

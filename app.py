@@ -232,7 +232,7 @@ def _dashboard_data(user_id: int):
 
 def _finance_management_data(user_id: int):
     """Return accounts, current-month budgets, and goals for the dashboard."""
-    month_start = date.today().replace(day=1).isoformat()
+    month_start, next_month = _month_bounds(date.today().replace(day=1))
     with get_connection() as connection:
         accounts = connection.execute(
             """
@@ -251,8 +251,7 @@ def _finance_management_data(user_id: int):
             FROM budgets b
             LEFT JOIN transactions t ON t.user_id = b.user_id
                 AND t.category = b.category
-                AND t.transaction_date >= b.period_start
-                AND t.transaction_date < DATE(b.period_start, '+1 month')
+                AND substr(t.transaction_date, 1, 7) = substr(b.period_start, 1, 7)
             WHERE b.user_id = ? AND b.period_start = ?
             GROUP BY b.id
             ORDER BY b.category
@@ -269,9 +268,9 @@ def _finance_management_data(user_id: int):
                 COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS income,
                 COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) AS expenses
             FROM transactions
-            WHERE user_id = ? AND transaction_date >= ? AND transaction_date < DATE(?, '+1 month')
+            WHERE user_id = ? AND transaction_date >= ? AND transaction_date < ?
             """,
-            (user_id, month_start, month_start),
+            (user_id, month_start, next_month),
         ).fetchone()
 
     monthly_summary = {
@@ -319,7 +318,7 @@ def _financial_insights_data(user_id: int, report_month: date | None = None):
             (user_id, current_start, next_month),
         ).fetchall()
         recurring = connection.execute(
-            """SELECT description, COUNT(DISTINCT substr(transaction_date, 1, 7)) AS months,
+            """SELECT MAX(description) AS description, COUNT(DISTINCT substr(transaction_date, 1, 7)) AS months,
             ROUND(AVG(ABS(amount)), 2) AS average_amount, MAX(transaction_date) AS last_date
             FROM transactions WHERE user_id = ? AND amount < 0
             GROUP BY lower(description)
@@ -330,7 +329,7 @@ def _financial_insights_data(user_id: int, report_month: date | None = None):
         budgets = connection.execute(
             """SELECT b.category, b.amount, COALESCE(SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END), 0) AS spent
             FROM budgets b LEFT JOIN transactions t ON t.user_id = b.user_id AND t.category = b.category
-                AND t.transaction_date >= b.period_start AND t.transaction_date < DATE(b.period_start, '+1 month')
+                AND substr(t.transaction_date, 1, 7) = substr(b.period_start, 1, 7)
             WHERE b.user_id = ? AND b.period_start = ? GROUP BY b.id ORDER BY b.category""",
             (user_id, current_start),
         ).fetchall()
@@ -390,7 +389,8 @@ def register():
                 )
                 log_event(connection, cursor.lastrowid, "user_registered")
             except Exception as error:
-                if "UNIQUE constraint failed" in str(error):
+                err_msg = str(error).lower()
+                if "unique constraint failed" in err_msg or "duplicate key value violates unique constraint" in err_msg:
                     flash("That username is already in use.", "error")
                     return render_template("register.html"), 409
                 raise
@@ -715,7 +715,8 @@ def update_budget(budget_id: int):
                 (category, amount, budget_id, session["user_id"]),
             )
         except Exception as error:
-            if "UNIQUE constraint failed" in str(error):
+            err_msg = str(error).lower()
+            if "unique constraint failed" in err_msg or "duplicate key value violates unique constraint" in err_msg:
                 flash("A budget for that category already exists this month.", "error")
                 return redirect(url_for("dashboard"))
             raise

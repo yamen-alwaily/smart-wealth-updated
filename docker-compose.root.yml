@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smart-wealth-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smartwealth
+      POSTGRES_PASSWORD: smartwealth_secret
+      POSTGRES_DB: smartwealth
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartwealth -d smartwealth"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - openbanking_net
+
   fath:
     build:
       context: ../fath_project
@@ -15,6 +33,8 @@ services:
       - HOST=0.0.0.0
     volumes:
       - fath-data:/app/data_volume
+    networks:
+      - openbanking_net
 
   smart_wealth:
     build:
@@ -26,6 +46,7 @@ services:
       - "5002:5002"
     environment:
       - SECRET_KEY=${SECRET_KEY:-smart-wealth-production-secret-key-32chars}
+      - DATABASE_URL=postgresql://smartwealth:smartwealth_secret@postgres:5432/smartwealth
       - SMART_WEALTH_DATABASE=/data/finance.db
       - SESSION_COOKIE_SECURE=false
       - PORT=5002
@@ -35,10 +56,22 @@ services:
     volumes:
       - smart-wealth-data:/data
     depends_on:
-      - fath
+      postgres:
+        condition: service_healthy
+      fath:
+        condition: service_started
+    networks:
+      - openbanking_net
+
+networks:
+  openbanking_net:
+    driver: bridge
 
 volumes:
+  postgres-data:
+    name: smart-wealth-postgres-data
   fath-data:
     name: fath-data
   smart-wealth-data:
     name: smart-wealth-data
+
