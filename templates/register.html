@@ -1,131 +1,73 @@
-<!DOCTYPE html>
-<html lang="en">
+{% import '_shell.html' as ui with context %}
+{% set lang = session.get('language', 'ar') %}
+{% set is_ar = (lang == 'ar') %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if is_ar else 'ltr' }}">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create Account - Smart Wealth</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
-    <style>
-        body {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 24px 16px;
-            background: radial-gradient(circle at 50% 20%, rgba(52, 199, 89, 0.08) 0%, #f5f5f7 70%);
-        }
-        .apple-auth-card {
-            width: 100%;
-            max-width: 400px;
-            background: rgba(255, 255, 255, 0.88);
-            backdrop-filter: blur(28px) saturate(180%);
-            -webkit-backdrop-filter: blur(28px) saturate(180%);
-            border: 1px solid rgba(255, 255, 255, 0.8);
-            border-radius: 28px;
-            padding: 40px 32px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04), 0 16px 40px -8px rgba(0, 0, 0, 0.07);
-            text-align: center;
-            animation: authFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        @keyframes authFadeUp {
-            from { opacity: 0; transform: translateY(12px) scale(0.98); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .apple-auth-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 16px;
-            background: linear-gradient(145deg, #34c759, #30b0c7);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            box-shadow: 0 4px 14px rgba(52, 199, 89, 0.35);
-            margin-bottom: 20px;
-        }
-        .apple-auth-title {
-            font-family: var(--font-family-display);
-            font-size: 1.65rem;
-            font-weight: 700;
-            letter-spacing: -0.03em;
-            color: var(--apple-label);
-            margin-bottom: 6px;
-        }
-        .apple-auth-sub {
-            font-size: 0.92rem;
-            color: var(--apple-label-secondary);
-            margin-bottom: 28px;
-        }
-        .apple-auth-form {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            text-align: start;
-        }
-        .apple-auth-footer {
-            margin-top: 24px;
-            font-size: 0.88rem;
-            color: var(--apple-label-secondary);
-        }
-        .apple-auth-footer a {
-            color: var(--apple-blue);
-            text-decoration: none;
-            font-weight: 600;
-            transition: opacity var(--transition-fast);
-        }
-        .apple-auth-footer a:hover {
-            text-decoration: underline;
-        }
-    </style>
+  {{ ui.head_assets(('الذكاء المالي | إنشاء حساب' if is_ar else 'Smart Wealth | Create account')) }}
 </head>
 <body>
-    <main class="apple-auth-card">
-        <div class="apple-auth-icon" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <line x1="19" y1="8" x2="19" y2="14"></line>
-                <line x1="22" y1="11" x2="16" y2="11"></line>
-            </svg>
+  <div class="sw-auth-page">
+    <section class="sw-auth-showcase" aria-hidden="true">
+      <div class="sw-brand" style="padding:0;">
+        {{ ui.sar_logo(38) }}
+        <span class="sw-brand-name" style="font-size:1.05rem;">{{ 'الذكاء المالي' if is_ar else 'Smart Wealth' }}</span>
+      </div>
+
+      <div style="position:relative; z-index:1;">
+        <h2 class="sw-auth-headline">
+          {{ 'إدارة مالية واضحة للريال السعودي.' if is_ar else 'Personal finance built for Saudi Riyals.' }}
+        </h2>
+      </div>
+
+      <div style="font-size:0.78rem; color:#9E95AD;">
+        {{ 'المصرفية المفتوحة · التقييم الشرعي' if is_ar else 'SAMA Open Banking · Shariah Scoring' }}
+      </div>
+    </section>
+
+    <main class="sw-auth-panel">
+      <div class="sw-auth-topbar">
+        {{ ui.theme_toggle_btn(lang, 'sw-btn sw-btn-secondary sw-btn-sm') }}
+        <form action="{{ url_for('set_language', language='en' if is_ar else 'ar') }}" method="POST" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="sw-btn sw-btn-secondary sw-btn-sm">{{ 'English' if is_ar else 'العربية' }}</button>
+        </form>
+      </div>
+
+      <div class="sw-auth-card">
+        <div style="display:flex; align-items:center; gap:10px;">
+          {{ ui.sar_logo(36) }}
+          <h1 class="sw-auth-title">{{ 'إنشاء حساب' if is_ar else 'Create account' }}</h1>
         </div>
-        <h1 class="apple-auth-title">Create Account</h1>
-        <p class="apple-auth-sub">Start building your smart wealth today</p>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="apple-flash-container">
-                    {% for category, message in messages %}
-                        <div class="apple-flash {{ category }}">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <line x1="12" y1="8" x2="12" y2="12"></line>
-                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                            </svg>
-                            <span>{{ message }}</span>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
+        {{ ui.flash_messages() }}
 
-        <form method="POST" class="apple-auth-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="apple-field">
-                <label for="username">Username</label>
-                <input id="username" class="apple-input" type="text" name="username" placeholder="Choose a username" required autofocus autocomplete="username">
-            </div>
-            <div class="apple-field">
-                <label for="password">Password</label>
-                <input id="password" class="apple-input" type="password" name="password" placeholder="Create a secure password" required autocomplete="new-password">
-            </div>
-            <button class="apple-btn apple-btn-primary" style="width: 100%; padding: 12px; margin-top: 6px; background-color: #34c759;" type="submit">
-                Register
-            </button>
+        <form method="POST" style="display:flex; flex-direction:column; gap:16px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="sw-field">
+            <label for="username" class="sw-label">{{ 'اسم المستخدم' if is_ar else 'Username' }}</label>
+            <input id="username" class="sw-input" name="username" type="text" required minlength="3" maxlength="50" autocomplete="username" autofocus>
+          </div>
+
+          <div class="sw-field">
+            <label for="password" class="sw-label">{{ 'كلمة المرور' if is_ar else 'Password' }}</label>
+            <input id="password" class="sw-input" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+          </div>
+
+          <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px 16px; margin-top:4px;">
+            {{ 'إنشاء حساب' if is_ar else 'Create account' }}
+          </button>
         </form>
 
-        <p class="apple-auth-footer">
-            Already have an account? <a href="{{ url_for('login') }}">Login</a>
+        <p style="font-size:0.84rem; color:var(--sw-text-2); text-align:center;">
+          {{ 'لديك حساب بالفعل؟' if is_ar else 'Already have an account?' }}
+          <a href="{{ url_for('login') }}" style="color:var(--sw-accent-ink); font-weight:600;">
+            {{ 'تسجيل الدخول' if is_ar else 'Sign in' }}
+          </a>
         </p>
+      </div>
     </main>
+  </div>
 </body>
 </html>

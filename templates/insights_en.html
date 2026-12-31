@@ -1,199 +1,133 @@
+{% import '_shell.html' as ui with context %}
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Wealth | Financial Insights</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
-    <style>
-        .amount {
-            font-family: var(--font-family-display);
-            font-size: 2.1rem;
-            font-weight: 700;
-            letter-spacing: -0.035em;
-            font-variant-numeric: tabular-nums;
-            margin: 6px 0;
-        }
-        .good {
-            color: var(--apple-green-text);
-            background: var(--apple-green-soft);
-            padding: 14px 18px;
-            border-radius: var(--radius-md);
-            font-weight: 500;
-            margin-top: 16px;
-            border: 1px solid rgba(52, 199, 89, 0.2);
-            line-height: 1.6;
-        }
-        .warning {
-            color: var(--apple-orange-text);
-            background: var(--apple-orange-soft);
-            padding: 10px 14px;
-            border-radius: var(--radius-sm);
-            margin-bottom: 8px;
-            list-style: none;
-            font-weight: 500;
-            border: 1px solid rgba(255, 149, 0, 0.2);
-        }
-        .calculator-form {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 16px;
-            margin-top: 16px;
-            background: var(--apple-inset);
-            padding: 20px;
-            border-radius: var(--radius-lg);
-        }
-        @media (max-width: 700px) {
-            .calculator-form {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+  {{ ui.head_assets('Smart Wealth | Financial Insights') }}
 </head>
 <body>
-    <header class="apple-navbar">
-        <div class="apple-navbar-inner">
-            <a href="{{ url_for('dashboard') }}" class="apple-brand">
-                <div class="apple-brand-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <line x1="18" y1="20" x2="18" y2="10"></line>
-                        <line x1="12" y1="20" x2="12" y2="4"></line>
-                        <line x1="6" y1="20" x2="6" y2="14"></line>
-                    </svg>
-                </div>
-                <span>Smart Wealth</span>
-            </a>
-            <nav class="apple-nav-group">
-                <a class="apple-nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a class="apple-nav-link" href="{{ url_for('credit_score') }}">Shariah Credit Score</a>
-                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">AI insights</a>
-                <a class="apple-nav-link active" href="{{ url_for('insights') }}">Financial insights</a>
-                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">Monthly report</a>
-            </nav>
-            <div class="apple-nav-actions">
-                <form action="{{ url_for('set_language', language='ar') }}" method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">العربية</button>
-                </form>
-                <a class="apple-btn apple-btn-primary apple-btn-sm" href="{{ url_for('dashboard') }}">Dashboard</a>
-            </div>
+  {{ ui.mobile_chrome('insights', 'en') }}
+
+  <div class="sw-app">
+    {{ ui.sidebar('insights', 'en') }}
+
+    <div class="sw-main">
+      <header class="sw-topbar">
+        <div class="sw-topbar-left">
+          <h1 class="sw-page-title">Financial Insights</h1>
+          <span class="sw-period-pill">{{ month_start }}</span>
         </div>
-    </header>
+        <div class="sw-topbar-actions">
+          <a href="{{ url_for('monthly_report') }}" class="sw-btn sw-btn-secondary">Monthly Report</a>
+        </div>
+      </header>
 
-    <main class="apple-container">
-        <header class="apple-card" style="margin-bottom: 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-            <div>
-                <h1 class="apple-title-hero">Financial Insights</h1>
-                <p class="apple-muted">Spending intelligence for {{ month_start }}.</p>
-            </div>
-            <div style="display:flex; gap:10px;">
-                <a class="button apple-btn apple-btn-secondary" href="{{ url_for('monthly_report') }}">Monthly report</a>
-                <a class="button apple-btn apple-btn-primary" href="{{ url_for('dashboard') }}">Dashboard</a>
-            </div>
-        </header>
+      <main class="sw-content">
+        {{ ui.flash_messages() }}
 
-        <section class="grid-3" style="margin-bottom: 24px;">
-            <article class="apple-card">
-                <span class="apple-sublabel">Current Month</span>
-                <h2 style="font-size:1rem; font-weight:600; color:var(--apple-label-secondary);">Current month expenses</h2>
-                <p class="amount currency-val" style="color:var(--apple-red-text);">{{ "%.2f"|format(comparison.current_expenses) }} <small style="font-size:1rem;">SAR</small></p>
-            </article>
-            <article class="apple-card">
-                <span class="apple-sublabel">Previous Month</span>
-                <h2 style="font-size:1rem; font-weight:600; color:var(--apple-label-secondary);">Previous month expenses</h2>
-                <p class="amount currency-val">{{ "%.2f"|format(comparison.previous_expenses) }} <small style="font-size:1rem;">SAR</small></p>
-            </article>
-            <article class="apple-card">
-                <span class="apple-sublabel">Comparison</span>
-                <h2 style="font-size:1rem; font-weight:600; color:var(--apple-label-secondary);">Monthly change</h2>
-                {% if comparison.percent is not none %}
-                    <p class="amount currency-val" style="color:{% if comparison.difference > 0 %}var(--apple-red-text){% else %}var(--apple-green-text){% endif %};">
-                        {{ "%.2f"|format(comparison.difference) }} <small style="font-size:1rem;">SAR</small>
-                    </p>
-                    <span class="apple-chip {% if comparison.difference > 0 %}apple-chip-red{% else %}apple-chip-green{% endif %}">
-                        {% if comparison.difference > 0 %}↑{% else %}↓{% endif %} {{ "%.1f"|format(comparison.percent) }}%
-                    </span>
-                {% else %}
-                    <p class="apple-muted" style="margin-top:12px;">No expenses to compare.</p>
-                {% endif %}
-            </article>
-        </section>
-
-        <section class="apple-card" style="margin-bottom: 24px;">
-            <span class="apple-sublabel">Subscriptions & Utilities</span>
-            <h2 class="apple-title-card" style="margin-bottom: 14px;">Potential recurring payments</h2>
-            <ul class="apple-list">
-                {% for item in recurring %}
-                <li class="apple-list-item">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <span class="apple-cat-glyph cat-bills">🔄</span>
-                        <div>
-                            <strong>{{ item.description }}</strong>
-                            <p class="apple-muted" style="font-size:0.84rem;">Detected across {{ item.months }} months</p>
-                        </div>
-                    </div>
-                    <span class="apple-chip apple-chip-blue currency-val" style="font-size:0.9rem;">
-                        {{ "%.2f"|format(item.average_amount) }} SAR average
-                    </span>
-                </li>
-                {% else %}
-                <li class="empty" style="list-style:none; padding:16px;">No recurring payments detected.</li>
-                {% endfor %}
-            </ul>
-        </section>
-
-        <section class="apple-card" style="margin-bottom: 24px;">
-            <span class="apple-sublabel">Threshold Tracking</span>
-            <h2 class="apple-title-card" style="margin-bottom: 14px;">Budget alerts</h2>
-            <ul style="padding: 0; margin: 0;">
-                {% for warning in budget_warnings %}
-                <li class="warning">
-                    {% if warning.over %}Over{% else %}Near{% endif %} {{ category_labels.get(warning.category, warning.category) }} budget: {{ "%.0f"|format(warning.percent) }}%
-                </li>
-                {% else %}
-                <li style="list-style:none; color:var(--apple-label-secondary);">No budget alerts.</li>
-                {% endfor %}
-            </ul>
-        </section>
-
-        <section class="apple-card">
-            <span class="apple-sublabel">Scenario Modeling</span>
-            <h2 class="apple-title-card">What-if calculator</h2>
-            <p class="apple-muted" style="margin-top:4px;">This is a simulation and will not change your actual data.</p>
-            <form action="{{ url_for('what_if') }}" method="POST" class="calculator-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="apple-field">
-                    <label>Category</label>
-                    <select name="category" class="apple-select">
-                        {% for item in categories %}
-                            <option value="{{ item.category }}">{{ category_labels.get(item.category, item.category) }}</option>
-                        {% else %}
-                            <option value="Other">Other</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="apple-field">
-                    <label>Reduction (%)</label>
-                    <input class="apple-input" type="number" name="reduction_percent" min="0" max="100" value="20" required>
-                </div>
-                <div class="apple-field">
-                    <label>Additional monthly saving</label>
-                    <input class="apple-input" type="number" name="monthly_contribution" min="0" step="0.01" value="0" required>
-                </div>
-                <div class="apple-field">
-                    <label>Months</label>
-                    <input class="apple-input" type="number" name="months" min="1" max="120" value="12" required>
-                </div>
-                <div style="grid-column: 1 / -1; margin-top: 6px;">
-                    <button class="apple-btn apple-btn-primary" type="submit">Calculate</button>
-                </div>
-            </form>
-            {% if what_if %}
-                <div class="good">
-                    Projected savings: {{ "%.2f"|format(what_if.projected_total) }} SAR over {{ what_if.months }} months.
-                </div>
+        <section class="sw-grid-3">
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Current month expenses</span>
+            <div class="sw-kpi-value tabular">SAR {{ "%.2f"|format(comparison.current_expenses) }}</div>
+          </article>
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Previous month expenses</span>
+            <div class="sw-kpi-value tabular">SAR {{ "%.2f"|format(comparison.previous_expenses) }}</div>
+          </article>
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Monthly change</span>
+            {% if comparison.percent is not none %}
+              <div class="sw-kpi-value tabular" style="color:{{ 'var(--sw-neg)' if comparison.difference > 0 else 'var(--sw-pos)' }};">
+                SAR {{ "%.2f"|format(comparison.difference) }}
+              </div>
+            {% else %}
+              <div style="font-size:0.88rem; color:var(--sw-text-3);">No prior baseline</div>
             {% endif %}
+          </article>
         </section>
-    </main>
+
+        <section class="sw-grid-2">
+          <article class="sw-panel" style="display:flex; flex-direction:column; gap:14px;">
+            <h2 class="sw-panel-title">Recurring Payments</h2>
+            <ul class="sw-tx-list">
+              {% for item in recurring %}
+                <li class="sw-tx-row">
+                  <div class="sw-tx-left">
+                    <span class="sw-cat-badge sw-cat-bills" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                    </span>
+                    <div class="sw-tx-meta">
+                      <span class="sw-tx-desc">{{ item.description }}</span>
+                      <span class="sw-tx-sub">{{ item.months }} months detected</span>
+                    </div>
+                  </div>
+                  <span class="sw-chip sw-chip-gold tabular">SAR {{ "%.2f"|format(item.average_amount) }}</span>
+                </li>
+              {% else %}
+                <li style="padding:20px 0; color:var(--sw-text-3); font-size:0.86rem;">No recurring payments detected.</li>
+              {% endfor %}
+            </ul>
+          </article>
+
+          <article class="sw-panel" style="display:flex; flex-direction:column; gap:14px;">
+            <h2 class="sw-panel-title">Budget Alerts</h2>
+            {% if budget_warnings %}
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                {% for warning in budget_warnings %}
+                  <div class="sw-warning-banner {{ 'over' if warning.over else 'near' }}">
+                    <span>
+                      {% if warning.over %}Over{% else %}Near{% endif %}
+                      {{ category_labels.get(warning.category, warning.category) }} budget
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:0.86rem; color:var(--sw-text-3);">No budget alerts.</p>
+            {% endif %}
+          </article>
+        </section>
+
+        <section class="sw-panel" style="display:flex; flex-direction:column; gap:16px;">
+          <h2 class="sw-panel-title">What-if Simulator</h2>
+          <form action="{{ url_for('what_if') }}" method="POST" style="display:flex; flex-direction:column; gap:14px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="sw-grid-4">
+              <div class="sw-field">
+                <label class="sw-label">Category</label>
+                <select name="category" class="sw-select">
+                  {% for item in categories %}
+                    <option value="{{ item.category }}">{{ category_labels.get(item.category, item.category) }}</option>
+                  {% else %}
+                    <option value="Other">Other</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="sw-field">
+                <label class="sw-label">Reduction (%)</label>
+                <input class="sw-input tabular" type="number" name="reduction_percent" min="0" max="100" value="20" required>
+              </div>
+              <div class="sw-field">
+                <label class="sw-label">Monthly Saving (SAR)</label>
+                <input class="sw-input tabular" type="number" name="monthly_contribution" min="0" step="0.01" value="0" required>
+              </div>
+              <div class="sw-field">
+                <label class="sw-label">Months</label>
+                <input class="sw-input tabular" type="number" name="months" min="1" max="120" value="12" required>
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="sw-btn sw-btn-primary">Calculate</button>
+            </div>
+          </form>
+
+          {% if what_if %}
+            <div class="sw-flash success tabular">
+              Projected savings: SAR {{ "%.2f"|format(what_if.projected_total) }} over {{ what_if.months }} months.
+            </div>
+          {% endif %}
+        </section>
+      </main>
+    </div>
+  </div>
 </body>
 </html>

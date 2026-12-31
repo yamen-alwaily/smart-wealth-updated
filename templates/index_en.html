@@ -1,1188 +1,823 @@
+{% import '_shell.html' as ui with context %}
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Wealth | Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        /* Component Specific Layout Tweaks */
-        .dashboard-container {
-            width: min(1260px, calc(100% - 40px));
-            margin: 0 auto;
-            padding: 24px 0 60px;
-        }
-        @media (max-width: 640px) {
-            .dashboard-container {
-                width: min(100% - 24px, 1260px);
-                padding: 16px 0 40px;
-            }
-        }
-        .action-chip-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: var(--radius-pill);
-            font-size: 0.84rem;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            border: 1px solid var(--apple-border);
-            background: white;
-            color: var(--apple-label);
-            transition: all var(--transition-fast);
-        }
-        .action-chip-btn:hover {
-            background: var(--apple-inset);
-            border-color: rgba(0,0,0,0.12);
-            transform: translateY(-1px);
-        }
-        .action-chip-btn.primary {
-            background: var(--apple-blue);
-            color: white;
-            border-color: var(--apple-blue);
-            box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
-        }
-        .action-chip-btn.primary:hover {
-            background: var(--apple-blue-hover);
-        }
-        .action-chip-btn svg {
-            width: 15px;
-            height: 15px;
-        }
-        .card-title-row {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-        .card-title-row h2 {
-            font-size: 1.15rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: var(--apple-label);
-        }
-        .status-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 8px;
-            border-radius: var(--radius-pill);
-            font-size: 0.74rem;
-            font-weight: 700;
-        }
-        .status-chip.good {
-            background: var(--apple-green-soft);
-            color: var(--apple-green-text);
-        }
-        .status-chip.warning {
-            background: var(--apple-orange-soft);
-            color: var(--apple-orange-text);
-        }
-        .status-chip.danger {
-            background: var(--apple-red-soft);
-            color: var(--apple-red-text);
-        }
-        .stat-sub {
-            font-size: 0.82rem;
-            color: var(--apple-label-secondary);
-            margin-top: 4px;
-        }
-        .category-legend-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 14px;
-            justify-content: center;
-        }
-        .category-legend-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            background: var(--apple-inset);
-            border-radius: var(--radius-pill);
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: var(--apple-label-secondary);
-        }
-        .category-legend-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-        }
-        .budget-progress-track {
-            height: 8px;
-            background: var(--apple-inset);
-            border-radius: var(--radius-pill);
-            overflow: hidden;
-            margin: 8px 0;
-        }
-        .budget-progress-fill {
-            height: 100%;
-            border-radius: var(--radius-pill);
-            background: linear-gradient(90deg, #0071e3, #34c759);
-            transition: width 0.5s var(--ease-spring);
-        }
-        .budget-progress-fill.over {
-            background: linear-gradient(90deg, #ff9500, #ff3b30);
-        }
-        .compact-accordion {
-            border-top: 1px solid var(--apple-divider);
-            margin-top: 8px;
-            padding-top: 8px;
-        }
-        .compact-accordion summary {
-            font-size: 0.78rem;
-            font-weight: 600;
-            color: var(--apple-blue);
-            cursor: pointer;
-            list-style: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 2px 4px;
-            border-radius: var(--radius-xs);
-        }
-        .compact-accordion summary::-webkit-details-marker {
-            display: none;
-        }
-        .compact-accordion summary:hover {
-            background: var(--apple-blue-soft);
-        }
-        .compact-grid-form {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-top: 10px;
-            background: var(--apple-inset);
-            padding: 12px;
-            border-radius: var(--radius-md);
-        }
-        .compact-grid-form .full-col {
-            grid-column: span 2;
-        }
-        .compact-grid-form label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: var(--apple-label-secondary);
-            margin-bottom: 3px;
-            display: block;
-        }
-        .compact-grid-form input, .compact-grid-form select {
-            padding: 7px 10px;
-            font-size: 0.85rem;
-        }
-        .empty-illustration {
-            text-align: center;
-            padding: 36px 16px;
-            color: var(--apple-label-secondary);
-        }
-        .empty-illustration svg {
-            width: 48px;
-            height: 48px;
-            color: var(--apple-label-quaternary);
-            margin-bottom: 10px;
-        }
-        .empty-illustration p {
-            font-size: 0.92rem;
-            font-weight: 500;
-        }
-    </style>
+  {{ ui.head_assets('Smart Wealth | Overview') }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <!-- Translucent Frosted Glass Navbar -->
-    <header class="apple-navbar">
-        <div class="apple-navbar-inner">
-            <div class="apple-navbar-top-row">
-                <a href="{{ url_for('dashboard') }}" class="apple-brand" aria-label="Smart Wealth Home">
-                    <div class="apple-brand-icon">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="2" y="5" width="20" height="14" rx="3"></rect>
-                            <line x1="2" y1="10" x2="22" y2="10"></line>
-                            <circle cx="6" cy="15" r="1.5"></circle>
-                        </svg>
-                    </div>
-                    <span>Smart Wealth</span>
-                </a>
-                <div class="apple-nav-actions">
-                    <form action="{{ url_for('set_language', language='ar') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">العربية</button>
-                    </form>
-                    <button id="syncBtn" class="apple-btn apple-btn-tinted apple-btn-sm" type="button" onclick="syncWithBank()">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-                        </svg>
-                        <span>Add demo data</span>
-                    </button>
-                    <form action="{{ url_for('logout') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">Log out</button>
-                    </form>
-                </div>
-            </div>
-            <nav class="apple-nav-group" aria-label="Main navigation">
-                <a class="apple-nav-link active" href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a class="apple-nav-link" href="{{ url_for('credit_score') }}">Shariah Credit Score</a>
-                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">AI insights</a>
-                <a class="apple-nav-link" href="{{ url_for('insights') }}">Financial insights</a>
-                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">Monthly report</a>
-                <a class="apple-nav-link" href="{{ url_for('export_csv') }}">Export CSV</a>
-            </nav>
+  {{ ui.mobile_chrome('dashboard', 'en', has_tx_dialog=True) }}
+
+  <div class="sw-app">
+    {{ ui.sidebar('dashboard', 'en', show_demo_btn=True) }}
+
+    <div class="sw-main">
+      <header class="sw-topbar">
+        <div class="sw-topbar-left">
+          <h1 class="sw-page-title">Overview</h1>
+          <span class="sw-period-pill">{{ period_label }}</span>
+          <span class="sw-period-pill" style="background:transparent; border-color:transparent; color:var(--sw-text-3);">Welcome, {{ username }}</span>
         </div>
-    </header>
 
-    <main class="dashboard-container">
-        <!-- Top Greeting Bar -->
-        <header class="dashboard-topbar">
-            <div>
-                <div class="dashboard-user-badge">
-                    <span class="live-dot" aria-hidden="true"></span>
-                    <span>Live Financial Overview · {{ today }}</span>
-                </div>
-                <h1 class="apple-title-hero">Welcome, {{ username }}. Here is your financial overview</h1>
-                <p class="apple-muted">Track your money, plan your budget, and make steady progress toward your goals.</p>
-            </div>
-            <div class="quick-actions-bar">
-                <a href="#addTxSection" class="action-chip-btn primary">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                    <span>New Transaction</span>
-                </a>
-                <a href="#importSection" class="action-chip-btn">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    <span>Import Statement</span>
-                </a>
-                <a href="{{ url_for('export_csv') }}" class="action-chip-btn">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span>Export CSV</span>
-                </a>
-            </div>
-        </header>
+        <div class="sw-topbar-actions">
+          <label class="sw-search-box" aria-label="Search transactions">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+            <input type="search" id="txSearchInput" placeholder="Search" oninput="searchTransactions(this.value)">
+          </label>
+          <button type="button" class="sw-btn sw-btn-secondary" command="show-modal" commandfor="importCsvDialog">Import</button>
+          <button type="button" class="sw-btn sw-btn-primary" command="show-modal" commandfor="addTxDialog">+ Add transaction</button>
+        </div>
+      </header>
 
-        <!-- Flash Messages -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="apple-flash-container" role="alert">
-                    {% for category, message in messages %}
-                        <div class="apple-flash {{ category }}">
-                            <span>{{ message }}</span>
-                        </div>
-                    {% endfor %}
+      <main class="sw-content">
+        {{ ui.flash_messages() }}
+
+        {# 4 Clean KPI Cards: Balance, Income, Expenses (no deltas!), Savings Goal Bar (no %) #}
+        <section class="sw-kpi-grid" aria-label="Monthly Summary">
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Balance</span>
+            <div class="sw-kpi-value tabular">SAR {{ "%.2f"|format(balance) }}</div>
+          </article>
+
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Income</span>
+            <div class="sw-kpi-value tabular">SAR {{ "%.2f"|format(monthly_summary.income) }}</div>
+          </article>
+
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Expenses</span>
+            <div class="sw-kpi-value tabular">SAR {{ "%.2f"|format(monthly_summary.expenses) }}</div>
+          </article>
+
+          <article class="sw-kpi-card">
+            <div class="sw-kpi-goal-head">
+              <span class="sw-kpi-label">{{ primary_goal_name }}</span>
+              <span class="sw-goal-left tabular">SAR {{ "%.0f"|format(goal_remaining) }} left</span>
+            </div>
+            <div class="sw-goal-amounts tabular">
+              <span class="sw-goal-current">SAR {{ "%.0f"|format(goal_saved) }}</span>
+              <span class="sw-goal-target">/ {{ "%.0f"|format(goal) }}</span>
+            </div>
+            <div class="sw-progress-track">
+              <div class="sw-progress-fill goal" style="width:{{ [progress, 100]|min }}%;"></div>
+            </div>
+          </article>
+        </section>
+
+        {# Row 2: 8-col Cashflow Grouped Chart + 4-col Flagship Shariah Score Hero #}
+        <section class="sw-split-8-4">
+          <article class="sw-panel" style="display:flex; flex-direction:column; justify-content:space-between; gap:18px;">
+            <div class="sw-panel-head" style="margin-bottom:0; flex-wrap:wrap;">
+              <h2 class="sw-panel-title">Cashflow</h2>
+              <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+                <div class="sw-chart-legend">
+                  <span><span class="sw-legend-dot" style="background:var(--sw-bar-inc);"></span>Income</span>
+                  <span><span class="sw-legend-dot" style="background:var(--sw-bar-hi);"></span>Expenses</span>
                 </div>
+                <div class="sw-tabs" role="tablist" aria-label="Cashflow timeframe">
+                  <button type="button" class="sw-tab active" data-cf-range="6M" onclick="setCashflowRange('6M', this)">6M</button>
+                  <button type="button" class="sw-tab" data-cf-range="1Y" onclick="setCashflowRange('1Y', this)">1Y</button>
+                  <button type="button" class="sw-tab" data-cf-range="All" onclick="setCashflowRange('All', this)">All</button>
+                </div>
+              </div>
+            </div>
+            <div class="sw-chart-wrap">
+              <canvas id="cashflowChart"></canvas>
+            </div>
+          </article>
+
+          {# Shariah Score Dark Velvet Hero Card #}
+          {% set ring_circ = 314.16 %}
+          {% set ring_fill = (shariah_score.overall_score / 100.0) * ring_circ %}
+          {% set grade_word = shariah_score.grade_info.title_en.split(' (')[0] %}
+          {% set halal_p = shariah_score.pillars.halal %}
+          {% set pay_p = shariah_score.pillars.payment %}
+          {% set inc_p = shariah_score.pillars.income %}
+          {% set disc_p = shariah_score.pillars.discipline %}
+          {% set halal_pts = (halal_p.score * halal_p.weight / 100.0) %}
+          {% set pay_pts = (pay_p.score * pay_p.weight / 100.0) %}
+          {% set inc_pts = (inc_p.score * inc_p.weight / 100.0) %}
+          {% set disc_pts = (disc_p.score * disc_p.weight / 100.0) %}
+          <article class="sw-hero-panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div class="sw-panel-head" style="margin-bottom:16px;">
+              <h2 class="sw-panel-title" style="color:#F5F2F8;">Shariah Score</h2>
+              <span class="sw-gold-badge">{{ shariah_score.grade }} {{ grade_word }}</span>
+            </div>
+
+            <div class="sw-score-body">
+              <div class="sw-ring-box">
+                <svg class="sw-ring-svg" width="112" height="112" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle cx="60" cy="60" r="50" stroke="#2B213A" stroke-width="9" fill="none"/>
+                  <circle cx="60" cy="60" r="50" stroke="#C08CE0" stroke-width="9" stroke-linecap="round"
+                          stroke-dasharray="{{ '%.1f'|format(ring_fill) }} {{ '%.1f'|format(ring_circ) }}" fill="none"/>
+                  <circle cx="60" cy="60" r="39" stroke="#D6B25E" stroke-opacity="0.35" stroke-width="1" fill="none"/>
+                </svg>
+                <div class="sw-ring-center tabular">
+                  <span class="sw-ring-val">{{ shariah_score.overall_score }}</span>
+                  <span class="sw-ring-max">/ 100</span>
+                </div>
+              </div>
+
+              <div class="sw-pillars-mini">
+                {# Pillar 1: Halal Screen #}
+                <div class="sw-pillar-mini-row">
+                  <div class="sw-pillar-mini-head">
+                    <span style="color:#DDD6E6;">Halal Screen</span>
+                    <button type="button" class="score-tip-trigger tabular" style="color:#FFFFFF;"
+                            interestfor="ov-tip-halal" popovertarget="ov-tip-halal" popovertargetaction="show">
+                      {{ "%.1f"|format(halal_pts)|replace('.0', '') }} / {{ "%.0f"|format(halal_p.weight) }}
+                    </button>
+                    <div id="ov-tip-halal" popover="hint" class="score-tip-box">
+                      {{ halal_p.details.flagged_count }} flagged transactions
+                    </div>
+                  </div>
+                  <div class="sw-pillar-mini-track">
+                    <div class="sw-pillar-mini-fill" style="width:{{ halal_p.score }}%; background:#C08CE0;"></div>
+                  </div>
+                </div>
+
+                {# Pillar 2: SADAD Bills #}
+                <div class="sw-pillar-mini-row">
+                  <div class="sw-pillar-mini-head">
+                    <span style="color:#DDD6E6;">SADAD Bills</span>
+                    <button type="button" class="score-tip-trigger tabular" style="color:#FFFFFF;"
+                            interestfor="ov-tip-pay" popovertarget="ov-tip-pay" popovertargetaction="show">
+                      {{ "%.1f"|format(pay_pts)|replace('.0', '') }} / {{ "%.0f"|format(pay_p.weight) }}
+                    </button>
+                    <div id="ov-tip-pay" popover="hint" class="score-tip-box">
+                      {{ pay_p.details.utility_count }} utility bills recorded
+                    </div>
+                  </div>
+                  <div class="sw-pillar-mini-track">
+                    <div class="sw-pillar-mini-fill" style="width:{{ pay_p.score }}%; background:#D6B25E;"></div>
+                  </div>
+                </div>
+
+                {# Pillar 3: Income Stability #}
+                <div class="sw-pillar-mini-row">
+                  <div class="sw-pillar-mini-head">
+                    <span style="color:#DDD6E6;">Income Stability</span>
+                    <button type="button" class="score-tip-trigger tabular" style="color:#FFFFFF;"
+                            interestfor="ov-tip-inc" popovertarget="ov-tip-inc" popovertargetaction="show">
+                      {{ "%.1f"|format(inc_pts)|replace('.0', '') }} / {{ "%.0f"|format(inc_p.weight) }}
+                    </button>
+                    <div id="ov-tip-inc" popover="hint" class="score-tip-box">
+                      Avg SAR {{ "%.0f"|format(inc_p.details.mean_income) }} across {{ inc_p.details.months_recorded }} mo
+                    </div>
+                  </div>
+                  <div class="sw-pillar-mini-track">
+                    <div class="sw-pillar-mini-fill" style="width:{{ inc_p.score }}%; background:#C08CE0;"></div>
+                  </div>
+                </div>
+
+                {# Pillar 4: Discipline #}
+                <div class="sw-pillar-mini-row">
+                  <div class="sw-pillar-mini-head">
+                    <span style="color:#DDD6E6;">Discipline</span>
+                    <button type="button" class="score-tip-trigger tabular" style="color:#FFFFFF;"
+                            interestfor="ov-tip-disc" popovertarget="ov-tip-disc" popovertargetaction="show">
+                      {{ "%.1f"|format(disc_pts)|replace('.0', '') }} / {{ "%.0f"|format(disc_p.weight) }}
+                    </button>
+                    <div id="ov-tip-disc" popover="hint" class="score-tip-box">
+                      SAR {{ "%.0f"|format(goal_saved) }} of {{ "%.0f"|format(goal) }} saved
+                    </div>
+                  </div>
+                  <div class="sw-pillar-mini-track">
+                    <div class="sw-pillar-mini-fill" style="width:{{ disc_p.score }}%; background:#D6B25E;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sw-hero-foot">
+              <span style="color:#ACA4B8;">{{ halal_p.details.flagged_count }} flags</span>
+              <a href="{{ url_for('credit_score') }}" style="color:#ECD08B; font-weight:600;">Full audit →</a>
+            </div>
+          </article>
+        </section>
+
+        {# Row 3: 5-col Budgets (no remaining-left amounts!) + 7-col Transactions (SVG category icons!) #}
+        <section class="sw-split-5-7">
+          <article class="sw-panel" id="budgetsSection" style="display:flex; flex-direction:column; gap:16px;">
+            <div class="sw-panel-head" style="margin-bottom:0;">
+              <h2 class="sw-panel-title">Budgets</h2>
+              <button type="button" class="sw-panel-link" command="show-modal" commandfor="newBudgetDialog">+ Add</button>
+            </div>
+
+            {% if budget_warnings %}
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                {% for warning in budget_warnings %}
+                  <div class="sw-warning-banner {{ warning.level }}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>
+                      {% if warning.level == 'over' %}Exceeded{% else %}Approaching limit of{% endif %}
+                      {{ category_labels.get(warning.category, warning.category) }} budget
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
             {% endif %}
-        {% endwith %}
 
-        <!-- Hero Financial Deck: 1.5fr Titanium Card + 1fr KPI Stack -->
-        <section class="dashboard-hero-grid" aria-label="Balance and KPI Overview">
-            <!-- Hero Balance Card (Apple Card aesthetic) -->
-            <article class="hero-balance-card">
-                <div>
-                    <div class="hero-balance-meta">
-                        <span class="apple-sublabel" style="margin-bottom:0">Total Current Balance</span>
-                        <span class="currency-tag">SAR · Saudi Riyal</span>
+            {% set budget_colors = ['#B485D4', '#D6B25E', '#E59E56', '#8A7F9B', '#52D1A0'] %}
+            {% if budgets %}
+              <div class="sw-budget-list">
+                {% for budget in budgets %}
+                  {% set ratio = (budget.spent / budget.amount * 100) if budget.amount else 0 %}
+                  {% set bar_col = '#F87171' if ratio >= 100 else budget_colors[loop.index0 % 5] %}
+                  <div class="sw-budget-row">
+                    <div class="sw-budget-head">
+                      <span class="sw-budget-name">{{ category_labels.get(budget.category, budget.category) }}</span>
+                      <span class="sw-budget-val tabular">
+                        <strong>SAR {{ "%.0f"|format(budget.spent) }}</strong> / {{ "%.0f"|format(budget.amount) }}
+                      </span>
                     </div>
-                    <div class="hero-balance-amount">
-                        <span class="currency-val">{{ "%.2f"|format(balance) }}</span>
-                        <small>SAR</small>
+                    <div class="sw-progress-track">
+                      <div class="sw-progress-fill" style="width:{{ [ratio, 100]|min }}%; background:{{ bar_col }};"></div>
                     </div>
-                    <p class="apple-muted" style="font-size:0.86rem">Includes all recorded transactions, bank accounts, and cash balances.</p>
-                </div>
-
-                <!-- 3 Mini Breakdown Columns -->
-                <div class="hero-breakdown-row">
-                    <div class="hero-breakdown-item">
-                        <span class="hero-breakdown-label">Monthly Income</span>
-                        <span class="hero-breakdown-val val-income">+{{ "%.2f"|format(monthly_summary.income) }} SAR</span>
-                    </div>
-                    <div class="hero-breakdown-item">
-                        <span class="hero-breakdown-label">Monthly Expenses</span>
-                        <span class="hero-breakdown-val val-expense">-{{ "%.2f"|format(monthly_summary.expenses) }} SAR</span>
-                    </div>
-                    <div class="hero-breakdown-item">
-                        <span class="hero-breakdown-label">Net Savings</span>
-                        <span class="hero-breakdown-val {% if monthly_summary.net_savings < 0 %}val-expense{% else %}val-income{% endif %}">
-                            {{ "%.2f"|format(monthly_summary.net_savings) }} SAR
-                        </span>
-                    </div>
-                </div>
-            </article>
-
-            <!-- KPI Stack: Goal Progress & Monthly Cashflow -->
-            <div class="kpi-stack">
-                <!-- Savings Goal KPI Card -->
-                <article class="kpi-card">
-                    <div class="kpi-card-header">
-                        <div>
-                            <span class="kpi-card-title">Active Savings Goal</span>
-                            <h2 style="font-size:1.2rem; font-weight:700; margin-top:2px;" class="currency-val">
-                                {{ "%.0f"|format(goal) }} <span style="font-size:0.85rem; font-weight:500; color:var(--apple-label-secondary);">SAR</span>
-                            </h2>
-                        </div>
-                        <span class="apple-chip apple-chip-green">{{ "%.1f"|format(progress) }}% completed</span>
-                    </div>
-                    <div>
-                        <div class="apple-progress-bar">
-                            <span class="apple-progress-fill" style="width: {{ progress }}%"></span>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
-                            <span class="stat-sub">Stay consistent with your goals</span>
-                            <a href="#goalsSection" style="font-size:0.78rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">Manage Goals ›</a>
-                        </div>
-                    </div>
-                </article>
-
-                <!-- Monthly Summary Card -->
-                <article class="kpi-card" aria-labelledby="monthly-title">
-                    <div class="kpi-card-header">
-                        <div>
-                            <h2 id="monthly-title" style="font-size:1.15rem; font-weight:700; margin:0;">Monthly Summary</h2>
-                            <p class="stat-sub">From {{ month_start }} to end of month.</p>
-                        </div>
-                        <span class="status-chip {% if monthly_summary.net_savings >= 0 %}good{% else %}danger{% endif %}">
-                            {% if monthly_summary.net_savings >= 0 %}Positive Cashflow{% else %}Deficit{% endif %}
-                        </span>
-                    </div>
-                    <div class="monthly-stats-grid">
-                        <div>
-                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">Income</div>
-                            <div class="val-income currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">{{ "%.2f"|format(monthly_summary.income) }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">Expenses</div>
-                            <div class="val-expense currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">{{ "%.2f"|format(monthly_summary.expenses) }}</div>
-                        </div>
-                        <div>
-                            <div style="font-size:0.72rem; color:var(--apple-label-tertiary); font-weight:600;">Net Savings</div>
-                            <div class="{% if monthly_summary.net_savings < 0 %}val-expense{% else %}val-income{% endif %} currency-val" style="font-size:0.95rem; font-weight:700; margin-top:2px;">
-                                {{ "%.2f"|format(monthly_summary.net_savings) }}
-                            </div>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <!-- Visual Analytics & Budget Alerts Row -->
-        <section class="analytics-grid" aria-label="Expense Analytics and Budget Monitoring">
-            <!-- Expense Breakdown Chart Card -->
-            <article class="apple-card">
-                <div class="card-title-row">
-                    <div>
-                        <h2>Expense Distribution</h2>
-                        <span class="apple-muted" style="font-size:0.84rem;">Proportional spending by category</span>
-                    </div>
-                    <a href="{{ url_for('insights') }}" style="font-size:0.82rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">View Full Insights ›</a>
-                </div>
-                {% if chart_data %}
-                    <div class="chart-card-inner">
-                        <canvas id="expenseChart"></canvas>
-                        <div class="chart-center-stat">
-                            <span class="chart-center-label">Total Spent</span>
-                            <div class="chart-center-value currency-val" id="chartCenterTotal">{{ "%.0f"|format(monthly_summary.expenses) }}</div>
-                            <span style="font-size:0.7rem; color:var(--apple-label-secondary); font-weight:600;">SAR</span>
-                        </div>
-                    </div>
-                    <div class="category-legend-list" id="categoryLegend"></div>
-                {% else %}
-                    <div class="empty-illustration">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
-                            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
-                        </svg>
-                        <p>No expenses recorded yet.</p>
-                        <span class="stat-sub">Add a transaction or click "Add demo data" above to see the interactive breakdown.</span>
-                    </div>
-                {% endif %}
-            </article>
-
-            <!-- Budget Alerts Card -->
-            <article class="apple-card" style="display:flex; flex-direction:column; justify-content:space-between;">
-                <div>
-                    <div class="card-title-row">
-                        <div>
-                            <h2>Budget Alerts</h2>
-                            <span class="apple-muted" style="font-size:0.84rem;">Real-time threshold monitoring</span>
-                        </div>
-                        <a href="#budgetsSection" style="font-size:0.82rem; font-weight:600; color:var(--apple-blue); text-decoration:none;">Set Budgets ›</a>
-                    </div>
-                    {% if budget_warnings %}
-                        <ul class="warning-list" style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:10px;">
-                            {% for warning in budget_warnings %}
-                                <li class="{{ warning.level }}" style="display:flex; align-items:flex-start; gap:10px;">
-                                    <svg style="width:18px; height:18px; flex-shrink:0; margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                                        <line x1="12" y1="9" x2="12" y2="13"></line>
-                                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                                    </svg>
-                                    <div>
-                                        {% if warning.level == 'over' %}Exceeded{% else %}Approaching limit of{% endif %} {{ category_labels.get(warning.category, warning.category) }} budget ({{ "%.0f"|format(warning.percent) }}%).
-                                    </div>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <div style="background:var(--apple-green-soft); border:1px solid rgba(52, 199, 89, 0.2); padding:16px 18px; border-radius:var(--radius-md); display:flex; align-items:center; gap:12px; margin-top:12px;">
-                            <svg style="width:22px; height:22px; color:var(--apple-green-text); flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                            </svg>
-                            <div>
-                                <strong style="color:var(--apple-green-text); font-size:0.92rem; display:block;">All Budgets on Track</strong>
-                                <span style="font-size:0.84rem; color:var(--apple-label-secondary);">No warnings for this period. Your spending is strictly within limits.</span>
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
-
-                <div style="margin-top:20px; padding-top:14px; border-top:1px solid var(--apple-divider); display:flex; justify-content:space-between; align-items:center;">
-                    <span class="apple-muted" style="font-size:0.82rem;">Explore what-if financial predictions</span>
-                    <a href="{{ url_for('ai_insights') }}" class="apple-btn apple-btn-secondary apple-btn-sm">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                        <span>Smart Wealth AI</span>
-                    </a>
-                </div>
-            </article>
-        </section>
-
-        <!-- Fath Open Banking Integration Card -->
-        <article class="apple-card" id="fathLinkCard" style="margin-bottom:20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
-            <div style="display:flex; align-items:center; gap:14px;">
-                <div style="width:44px; height:44px; border-radius:var(--radius-md); background:var(--apple-green-soft); color:var(--apple-green-text); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M3 10h18"></path><path d="M5 6l7-3 7 3"></path><path d="M4 10v11"></path><path d="M20 10v11"></path><path d="M8 14v3"></path><path d="M12 14v3"></path><path d="M16 14v3"></path></svg>
-                </div>
-                <div>
-                    <h2 style="font-size:1.15rem; font-weight:700; margin:0;">Link Bank Account (Fath)</h2>
-                    <span class="apple-muted" style="font-size:0.84rem; display:block; margin-top:2px;">Auto-import transactions via Saudi Open Banking (SAMA AIS)</span>
-                </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                {% if session.get('fath_access_token') %}
-                    <span class="status-chip good">Connected ✓</span>
-                    <a href="{{ url_for('sync_fath') }}" class="apple-btn apple-btn-primary apple-btn-sm">Sync Now</a>
-                    <form action="{{ url_for('disconnect_fath') }}" method="POST" style="margin:0;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="apple-btn apple-btn-danger apple-btn-sm">Disconnect</button>
-                    </form>
-                {% else %}
-                    <a href="{{ url_for('connect_fath') }}" class="apple-btn apple-btn-primary apple-btn-sm">Connect via Fath →</a>
-                {% endif %}
-            </div>
-        </article>
-
-        <!-- Main Hub: Left Transactions Ledger (60%) vs Right Operations Stack (40%) -->
-        <section class="dashboard-main-hub">
-            <!-- Left Column: Transactions Ledger -->
-            <article class="transactions-card" aria-labelledby="recent-title">
-                <div class="transactions-toolbar">
-                    <div>
-                        <h2 id="recent-title" style="font-size:1.2rem; font-weight:700; margin:0;">Recent Transactions</h2>
-                        <span class="apple-muted" style="font-size:0.82rem;">{{ transactions|length }} recorded transactions</span>
-                    </div>
-                    <div class="tx-controls-row">
-                        <!-- Segmented Filter Pills -->
-                        <div class="filter-pills" role="tablist" aria-label="Filter transaction type">
-                            <button class="filter-pill active" id="filterAll" type="button" onclick="filterTransactions('all')">All</button>
-                            <button class="filter-pill" id="filterExpense" type="button" onclick="filterTransactions('expense')">Expenses</button>
-                            <button class="filter-pill" id="filterIncome" type="button" onclick="filterTransactions('income')">Income</button>
-                        </div>
-                        <!-- Search Bar -->
-                        <div class="search-field">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="text" id="txSearchInput" class="apple-input" placeholder="Search transactions..." oninput="searchTransactions(this.value)">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="tx-scroll-viewport">
-                    <ul class="tx-list" id="transactionsList">
-                        {% for t in transactions %}
-                        <li class="tx-item" data-type="{{ t.type }}" data-desc="{{ t.description|lower }}" data-cat="{{ t.category|lower }}">
-                            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                                <!-- Semantic Vector SVG Icon per Category (No Emojis!) -->
-                                <div class="tx-cat-icon {% if 'Food' in t.category %}cat-food-icon{% elif 'Trans' in t.category %}cat-transport-icon{% elif 'Bill' in t.category %}cat-bills-icon{% elif 'Income' in t.category %}cat-income-icon{% elif 'Edu' in t.category %}cat-tech-icon{% else %}cat-other-icon{% endif %}">
-                                    {% if 'Food' in t.category %}
-                                        <!-- Coffee / Food Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
-                                    {% elif 'Trans' in t.category %}
-                                        <!-- Transportation / Car Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                    {% elif 'Bill' in t.category %}
-                                        <!-- Bills & Utilities / Lightning Bolt Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                                    {% elif 'Income' in t.category %}
-                                        <!-- Income / Banknote Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
-                                    {% elif 'Edu' in t.category %}
-                                        <!-- Technology / Laptop Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="2" y1="20" x2="22" y2="20"></line></svg>
-                                    {% else %}
-                                        <!-- Shopping / Other Vector Icon -->
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-                                    {% endif %}
-                                </div>
-
-                                <div class="tx-meta">
-                                    <span class="tx-desc" title="{{ t.description }}">{{ t.description }}</span>
-                                    <span class="tx-sub">
-                                        <span class="apple-chip apple-chip-neutral" style="padding:2px 7px; font-size:0.72rem;">{{ category_labels.get(t.category, t.category) }}</span>
-                                        <span>{{ t.transaction_date }}</span>
-                                        {% if t.account_name %}
-                                            <span>· {{ t.account_name }}</span>
-                                        {% endif %}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
-                                <span class="tx-amount {% if t.amount > 0 %}val-income{% else %}val-expense{% endif %} currency-val">
-                                    {% if t.amount > 0 %}+{% endif %}{{ "%.2f"|format(t.amount) }} SAR
-                                </span>
-                                <form action="{{ url_for('delete_transaction', transaction_id=t.id) }}" method="POST" style="margin:0;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button class="btn-delete-tx" type="submit" aria-label="Delete {{ t.description }}" title="Delete transaction">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
-                                </form>
-                            </div>
-                        </li>
-                        {% else %}
-                        <li class="empty-illustration" id="emptyTxMsg">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                                <line x1="6" y1="8" x2="18" y2="8"></line>
-                                <line x1="6" y1="12" x2="18" y2="12"></line>
-                                <line x1="6" y1="16" x2="12" y2="16"></line>
-                            </svg>
-                            <p>No transactions recorded yet.</p>
-                            <span class="stat-sub">Use the quick add form on the right to log your first transaction.</span>
-                        </li>
-                        {% endfor %}
-                        <li class="empty-illustration" id="noFilterTxMsg" style="display:none;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <circle cx="11" cy="11" r="8"></circle>
-                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                            </svg>
-                            <p>No transactions matching your search or filter.</p>
-                            <span class="stat-sub">Try adjusting search terms or changing the transaction type.</span>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- Progressive Disclosure / Pagination Bar -->
-                <div class="tx-pagination-bar" id="txPaginationBar" style="display:none;">
-                    <span class="tx-pagination-info" id="txPaginationInfo"></span>
-                    <button type="button" class="tx-expand-btn" id="txExpandBtn" onclick="toggleShowAllTransactions()">
-                        <span id="txExpandText">Show All Transactions</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </button>
-                </div>
-            </article>
-
-            <!-- Right Column: Operations Stack (Add Transaction & Bank Import) -->
-            <div class="operations-stack">
-                <!-- Add Transaction Card -->
-                <article class="quick-add-card" id="addTxSection" aria-labelledby="transaction-title">
-                    <div style="margin-bottom:16px;">
-                        <h2 id="transaction-title" style="font-size:1.18rem; font-weight:700; margin:0;">Add Transaction</h2>
-                        <p class="apple-muted" style="font-size:0.84rem; margin-top:2px;">Enter income as positive and expenses as negative (e.g. -50).</p>
-                    </div>
-
-                    <!-- Modern Segmented Pill Switch -->
-                    <div class="type-segmented-pill" role="group" aria-label="Transaction Type">
-                        <button type="button" id="segExpense" class="active expense" onclick="setTxType('expense')">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                            <span>Expense (-)</span>
-                        </button>
-                        <button type="button" id="segIncome" onclick="setTxType('income')">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                            <span>Income (+)</span>
-                        </button>
-                    </div>
-
-                    <form method="POST" action="{{ url_for('dashboard') }}" id="txForm">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-                        <div class="apple-field" style="margin-bottom:12px;">
-                            <label for="description">Description</label>
-                            <input id="description" class="apple-input" type="text" name="description" placeholder="e.g. Starbucks, Groceries, Salary" required maxlength="120">
-                        </div>
-
-                        <div class="form-row-2col">
-                            <div class="apple-field">
-                                <label for="amount">Amount (SAR)</label>
-                                <input id="amount" class="apple-input currency-val" type="number" step="0.01" name="amount" placeholder="-50" required>
-                            </div>
-                            <div class="apple-field">
-                                <label for="transaction_date">Date</label>
-                                <input id="transaction_date" class="apple-input" type="date" name="transaction_date" value="{{ today }}" required>
-                            </div>
-                        </div>
-
-                        <div class="form-row-2col" style="margin-bottom:18px;">
-                            <div class="apple-field">
-                                <label for="account_id">Account</label>
-                                <select id="account_id" class="apple-select" name="account_id">
-                                    <option value="">No account</option>
-                                    {% for account in accounts %}
-                                        <option value="{{ account.id }}">{{ account.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="apple-field">
-                                <label for="category">Category</label>
-                                <select id="category" class="apple-select" name="category">
-                                    <option value="auto">Smart Auto-Detect</option>
-                                    {% for category in categories %}
-                                        <option value="{{ category }}">{{ category_labels[category] }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </div>
-
-                        <button class="apple-btn apple-btn-primary" type="submit" style="width:100%;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            <span>Save Transaction</span>
-                        </button>
-                    </form>
-                </article>
-
-                <!-- Bank Statement CSV Upload Card -->
-                <article class="quick-add-card" id="importSection" aria-labelledby="import-title">
-                    <div style="margin-bottom:14px;">
-                        <h2 id="import-title" style="font-size:1.15rem; font-weight:700; margin:0;">Import Bank Statement</h2>
-                        <p class="apple-muted" style="font-size:0.82rem; margin-top:2px;">Upload a CSV statement with Date, Description, and Amount columns.</p>
-                    </div>
-
-                    <form action="{{ url_for('preview_csv_import') }}" method="POST" enctype="multipart/form-data">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="dropzone-box" id="csvDropzone">
-                            <input id="statement" class="dropzone-input-hidden" type="file" name="statement" accept=".csv,text/csv" required onchange="handleFileSelect(this)">
-                            <div class="dropzone-icon">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                            </div>
-                            <div style="font-size:0.9rem; font-weight:600; color:var(--apple-label);" id="dropzoneLabel">Drag file here or click to browse</div>
-                            <span class="stat-sub" style="display:block; margin-top:4px;">Supports UTF-8 CSV (Max 512KB)</span>
-                        </div>
-
-                        <button class="apple-btn apple-btn-secondary" type="submit" style="width:100%; margin-top:14px;">
-                            <span>Preview & Audit Statement</span>
-                        </button>
-                    </form>
-                </article>
-            </div>
-        </section>
-
-        <!-- Financial Management Deck: Accounts, Budgets, Savings Goals -->
-        <section class="management-deck" aria-label="Manage Accounts, Budgets, and Goals">
-            <!-- 1. Accounts Management Card -->
-            <article class="deck-card" id="accountsSection">
-                <div class="deck-card-header">
-                    <div>
-                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">Financial Accounts</h2>
-                        <span class="stat-sub">Total accounts: {{ accounts|length }}</span>
-                    </div>
-                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newAccountDrawer')">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>New Account</span>
-                    </button>
-                </div>
-
-                <!-- Add Account Drawer -->
-                <div id="newAccountDrawer" class="drawer-form" style="display:none;">
-                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">Create New Financial Account</strong>
-                    <form action="{{ url_for('add_account') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="apple-field" style="margin-bottom:8px;">
-                            <label>Account Name</label>
-                            <input class="apple-input" type="text" name="name" placeholder="e.g. Checking Account, Main Savings" required maxlength="60">
-                        </div>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-                            <div class="apple-field">
-                                <label>Account Type</label>
-                                <select class="apple-select" name="account_type">
-                                    <option value="checking">Checking</option>
-                                    <option value="savings">Savings</option>
-                                    <option value="cash">Cash</option>
-                                </select>
-                            </div>
-                            <div class="apple-field">
-                                <label>Opening Balance</label>
-                                <input class="apple-input currency-val" type="number" step="0.01" name="opening_balance" value="0">
-                            </div>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">Save Account</button>
-                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newAccountDrawer')">Cancel</button>
-                        </div>
-                    </form>
-                </div>
-
-                <ul class="apple-list">
-                    {% for account in accounts %}
-                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <div style="display:flex; align-items:center; gap:10px;">
-                                <div style="width:34px; height:34px; border-radius:var(--radius-sm); background:var(--apple-inset); display:flex; align-items:center; justify-content:center; color:var(--apple-blue);">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                                </div>
-                                <div>
-                                    <strong style="font-size:0.92rem; display:block;">{{ account.name }}</strong>
-                                    <span class="apple-chip apple-chip-neutral" style="padding:1px 6px; font-size:0.72rem;">{{ account_type_labels.get(account.account_type, account.account_type) }}</span>
-                                </div>
-                            </div>
-                            <strong class="currency-val" style="font-size:0.98rem;">{{ "%.2f"|format(account.balance) }} SAR</strong>
-                        </div>
-                        <details class="compact-accordion">
-                            <summary>Edit or Delete Account ›</summary>
-                            <form action="{{ url_for('update_account', account_id=account.id) }}" method="POST" class="compact-grid-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="full-col">
-                                    <label>Account Name</label>
-                                    <input class="apple-input" type="text" name="name" value="{{ account.name }}" required maxlength="60">
-                                </div>
-                                <div>
-                                    <label>Account Type</label>
-                                    <select class="apple-select" name="account_type">
-                                        {% for type in account_type_labels %}
-                                            <option value="{{ type }}" {% if account.account_type == type %}selected{% endif %}>{{ account_type_labels[type] }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label>Opening Balance</label>
-                                    <input class="apple-input currency-val" type="number" step="0.01" name="opening_balance" value="{{ "%.2f"|format(account.opening_balance_cents / 100) }}" required>
-                                </div>
-                                <div class="full-col" style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-                                    <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">Update</button>
-                                    <form action="{{ url_for('delete_account', account_id=account.id) }}" method="POST" style="margin:0;">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">Delete</button>
-                                    </form>
-                                </div>
-                            </form>
-                        </details>
-                    </li>
-                    {% else %}
-                    <li class="empty-illustration" style="padding:20px 8px;">
-                        <p style="font-size:0.86rem;">Add your first account to organize balances.</p>
-                    </li>
-                    {% endfor %}
-                </ul>
-            </article>
-
-            <!-- 2. Budgets Management Card -->
-            <article class="deck-card" id="budgetsSection">
-                <div class="deck-card-header">
-                    <div>
-                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">Monthly Budgets</h2>
-                        <span class="stat-sub">Planned spending thresholds</span>
-                    </div>
-                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newBudgetDrawer')">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>New Budget</span>
-                    </button>
-                </div>
-
-                <!-- Add Budget Drawer -->
-                <div id="newBudgetDrawer" class="drawer-form" style="display:none;">
-                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">Set Category Budget Limit</strong>
-                    <form action="{{ url_for('save_budget') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="hidden" name="period_start" value="{{ month_start }}">
-                        <div class="apple-field" style="margin-bottom:8px;">
-                            <label>Category</label>
-                            <select class="apple-select" name="category">
-                                {% for category in categories %}
-                                    <option value="{{ category }}">{{ category_labels[category] }}</option>
+                    <details class="sw-details">
+                      <summary>Edit</summary>
+                      <div class="sw-details-body">
+                        <form action="{{ url_for('update_budget', budget_id=budget.id) }}" method="POST" style="display:flex; flex-direction:column; gap:10px;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <div class="sw-form-row">
+                            <div class="sw-field">
+                              <label class="sw-label">Category</label>
+                              <select class="sw-select" name="category">
+                                {% for cat in categories %}
+                                  <option value="{{ cat }}" {% if budget.category == cat %}selected{% endif %}>{{ category_labels[cat] }}</option>
                                 {% endfor %}
-                            </select>
-                        </div>
-                        <div class="apple-field" style="margin-bottom:12px;">
-                            <label>Monthly Limit (SAR)</label>
-                            <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="amount" placeholder="1000" required>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">Save Budget</button>
-                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newBudgetDrawer')">Cancel</button>
-                        </div>
-                    </form>
-                </div>
+                              </select>
+                            </div>
+                            <div class="sw-field">
+                              <label class="sw-label">Limit (SAR)</label>
+                              <input class="sw-input tabular" type="number" step="0.01" min="0.01" name="amount" value="{{ budget.amount }}" required>
+                            </div>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; gap:8px;">
+                            <button type="submit" class="sw-btn sw-btn-primary sw-btn-sm">Save</button>
+                            <button type="submit" form="del-budget-{{ budget.id }}" class="sw-btn sw-btn-danger sw-btn-sm">Delete</button>
+                          </div>
+                        </form>
+                        <form id="del-budget-{{ budget.id }}" action="{{ url_for('delete_budget', budget_id=budget.id) }}" method="POST" style="display:none;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        </form>
+                      </div>
+                    </details>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div style="padding:28px 0; text-align:center; color:var(--sw-text-3); font-size:0.84rem;">
+                No budgets set for this month.
+              </div>
+            {% endif %}
+          </article>
 
-                <ul class="apple-list">
-                    {% for budget in budgets %}
-                    {% set percent=(budget.spent / budget.amount * 100) if budget.amount else 0 %}
-                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                            <strong style="font-size:0.92rem;">{{ category_labels.get(budget.category, budget.category) }}</strong>
-                            <span class="currency-val" style="font-size:0.86rem; color:var(--apple-label-secondary);">
-                                {{ "%.0f"|format(budget.spent) }} of {{ "%.0f"|format(budget.amount) }} SAR
-                            </span>
-                        </div>
-                        <div class="budget-progress-track bar">
-                            <div class="budget-progress-fill {% if percent > 100 %}over{% endif %}" style="width:{{ [percent, 100]|min }}%"></div>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span class="status-chip {% if percent >= 100 %}danger{% elif percent >= 80 %}warning{% else %}good{% endif %}">
-                                {{ "%.0f"|format(percent) }}% used
-                            </span>
-                            <details class="compact-accordion" style="border:none; margin:0; padding:0;">
-                                <summary>Edit ›</summary>
-                                <form action="{{ url_for('update_budget', budget_id=budget.id) }}" method="POST" class="compact-grid-form" style="position:relative; z-index:2;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div>
-                                        <label>Category</label>
-                                        <select class="apple-select" name="category">
-                                            {% for category in categories %}
-                                                <option value="{{ category }}" {% if budget.category == category %}selected{% endif %}>{{ category_labels[category] }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label>Monthly Limit</label>
-                                        <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="amount" value="{{ budget.amount }}" required>
-                                    </div>
-                                    <div class="full-col" style="display:flex; justify-content:space-between; align-items:center;">
-                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">Update</button>
-                                        <form action="{{ url_for('delete_budget', budget_id=budget.id) }}" method="POST" style="margin:0;">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">Delete</button>
-                                        </form>
-                                    </div>
-                                </form>
-                            </details>
-                        </div>
-                    </li>
-                    {% else %}
-                    <li class="empty-illustration" style="padding:20px 8px;">
-                        <p style="font-size:0.86rem;">No budgets set for this month.</p>
-                    </li>
-                    {% endfor %}
-                </ul>
-            </article>
+          <article class="sw-panel" id="transactionsSection" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="sw-panel-head" style="margin-bottom:0; flex-wrap:wrap;">
+              <h2 class="sw-panel-title">Transactions</h2>
+              <div class="sw-tabs" role="tablist" aria-label="Filter transactions">
+                <button type="button" id="filterAll" class="sw-tab active" onclick="filterTransactions('all')">All</button>
+                <button type="button" id="filterExpense" class="sw-tab" onclick="filterTransactions('expense')">Expenses</button>
+                <button type="button" id="filterIncome" class="sw-tab" onclick="filterTransactions('income')">Income</button>
+              </div>
+            </div>
 
-            <!-- 3. Savings Goals Management Card -->
-            <article class="deck-card" id="goalsSection">
-                <div class="deck-card-header">
-                    <div>
-                        <h2 style="font-size:1.15rem; font-weight:700; margin:0;">Savings Goals</h2>
-                        <span class="stat-sub">Build your financial future</span>
+            <ul class="sw-tx-list" id="transactionsList">
+              {% for t in transactions %}
+                <li class="sw-tx-row tx-item" data-type="{{ t.type }}" data-desc="{{ t.description|lower }}" data-cat="{{ t.category|lower }}">
+                  <div class="sw-tx-left">
+                    {{ ui.category_icon(t.category) }}
+                    <div class="sw-tx-meta">
+                      <span class="sw-tx-desc" title="{{ t.description }}">{{ t.description }}</span>
+                      <span class="sw-tx-sub">{{ category_labels.get(t.category, t.category) }} · {{ t.transaction_date }}</span>
                     </div>
-                    <button type="button" class="deck-add-btn" onclick="toggleDrawer('newGoalDrawer')">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                        <span>New Goal</span>
-                    </button>
-                </div>
-
-                <!-- Add Goal Drawer -->
-                <div id="newGoalDrawer" class="drawer-form" style="display:none;">
-                    <strong style="font-size:0.86rem; display:block; margin-bottom:10px;">Create New Savings Goal</strong>
-                    <form action="{{ url_for('add_goal') }}" method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="apple-field" style="margin-bottom:8px;">
-                            <label>Goal Name</label>
-                            <input class="apple-input" type="text" name="name" placeholder="e.g. Emergency Fund, New Car, Investment" required maxlength="80">
-                        </div>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
-                            <div class="apple-field">
-                                <label>Target Amount</label>
-                                <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="target_amount" required>
-                            </div>
-                            <div class="apple-field">
-                                <label>Target Date (optional)</label>
-                                <input class="apple-input" type="date" name="target_date">
-                            </div>
-                        </div>
-                        <div style="display:flex; gap:8px;">
-                            <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="flex:1;">Save Goal</button>
-                            <button class="apple-btn apple-btn-secondary apple-btn-sm" type="button" onclick="toggleDrawer('newGoalDrawer')">Cancel</button>
-                        </div>
+                  </div>
+                  <div class="sw-tx-right">
+                    <div class="sw-tx-amt-col">
+                      <div class="sw-tx-amt tabular {% if t.amount > 0 %}pos{% endif %}">
+                        {% if t.amount > 0 %}+{% else %}-{% endif %}SAR {{ "%.2f"|format(t.amount|abs) }}
+                      </div>
+                      {% if t.account_name %}
+                        <div class="sw-tx-acct">{{ t.account_name }}</div>
+                      {% endif %}
+                    </div>
+                    <form action="{{ url_for('delete_transaction', transaction_id=t.id) }}" method="POST" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="sw-icon-btn" aria-label="Delete {{ t.description }}" title="Delete">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                      </button>
                     </form>
-                </div>
+                  </div>
+                </li>
+              {% else %}
+                <li style="padding:36px 0; text-align:center; color:var(--sw-text-3); font-size:0.86rem;">
+                  No transactions yet.
+                </li>
+              {% endfor %}
+              <li id="noFilterTxMsg" style="display:none; padding:28px 0; text-align:center; color:var(--sw-text-3); font-size:0.84rem;">
+                No matching transactions.
+              </li>
+            </ul>
 
-                <ul class="apple-list">
-                    {% for saving_goal in goals %}
-                    {% set percent=(saving_goal.current_amount / saving_goal.target_amount * 100) if saving_goal.target_amount else 0 %}
-                    <li style="padding:10px 4px; border-bottom:1px solid var(--apple-divider); list-style:none;">
-                        <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                            <strong style="font-size:0.92rem;">{{ saving_goal.name }}</strong>
-                            <span class="status-chip good currency-val">{{ "%.0f"|format(percent) }}%</span>
-                        </div>
-                        <div class="budget-progress-track">
-                            <div class="budget-progress-fill" style="width:{{ [percent, 100]|min }}%; background:linear-gradient(90deg, #5856d6, #34c759);"></div>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.8rem; color:var(--apple-label-secondary);">
-                            <span class="currency-val">{{ "%.0f"|format(saving_goal.current_amount) }} of {{ "%.0f"|format(saving_goal.target_amount) }} SAR</span>
-                            {% if saving_goal.target_date %}
-                                <span>Deadline: {{ saving_goal.target_date }}</span>
-                            {% endif %}
-                        </div>
-                        <details class="compact-accordion">
-                            <summary>Contribute or Manage Goal ›</summary>
-                            <div style="background:var(--apple-inset); padding:10px; border-radius:var(--radius-md); margin-top:8px;">
-                                <!-- Quick Contribution Form -->
-                                <form action="{{ url_for('add_goal_contribution', goal_id=saving_goal.id) }}" method="POST" style="margin-bottom:10px;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <label style="font-size:0.75rem; font-weight:600; display:block; margin-bottom:4px;">Deposit toward this goal (SAR)</label>
-                                    <div style="display:flex; gap:6px;">
-                                        <input class="apple-input currency-val" style="padding:6px 10px; font-size:0.85rem;" type="number" step="0.01" min="0.01" name="amount" placeholder="100" required>
-                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit" style="white-space:nowrap;">+ Add Funds</button>
-                                    </div>
-                                </form>
-
-                                <!-- Edit and Delete Goal -->
-                                <form action="{{ url_for('update_goal', goal_id=saving_goal.id) }}" method="POST" class="compact-grid-form" style="margin-top:8px; padding:8px;">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="full-col">
-                                        <label>Goal Name</label>
-                                        <input class="apple-input" type="text" name="name" value="{{ saving_goal.name }}" required maxlength="80">
-                                    </div>
-                                    <div>
-                                        <label>Target Amount</label>
-                                        <input class="apple-input currency-val" type="number" step="0.01" min="0.01" name="target_amount" value="{{ saving_goal.target_amount }}" required>
-                                    </div>
-                                    <div>
-                                        <label>Target Date</label>
-                                        <input class="apple-input" type="date" name="target_date" value="{{ saving_goal.target_date or '' }}">
-                                    </div>
-                                    <div class="full-col" style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-                                        <button class="apple-btn apple-btn-primary apple-btn-sm" type="submit">Update</button>
-                                        <form action="{{ url_for('delete_goal', goal_id=saving_goal.id) }}" method="POST" style="margin:0;">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button class="apple-btn apple-btn-danger apple-btn-sm" type="submit">Delete</button>
-                                        </form>
-                                    </div>
-                                </form>
-                            </div>
-                        </details>
-                    </li>
-                    {% else %}
-                    <li class="empty-illustration" style="padding:20px 8px;">
-                        <p style="font-size:0.86rem;">No savings goals created yet.</p>
-                    </li>
-                    {% endfor %}
-                </ul>
-            </article>
+            <div id="txPaginationBar" style="display:none; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--sw-divider);">
+              <span id="txPaginationInfo" style="font-size:0.76rem; color:var(--sw-text-3);"></span>
+              <button type="button" id="txExpandBtn" class="sw-panel-link" onclick="toggleShowAllTransactions()">Show all</button>
+            </div>
+          </article>
         </section>
-    </main>
 
-    <!-- Interactive Dashboard Script -->
-    <script>
-        // Transaction Type Segmented Toggle
-        function setTxType(type) {
-            const expBtn = document.getElementById('segExpense');
-            const incBtn = document.getElementById('segIncome');
-            const amtInput = document.getElementById('amount');
-            if (!expBtn || !incBtn || !amtInput) return;
+        {# Row 4: Clean 2-col Accounts & Savings Goals management #}
+        <section class="sw-grid-2">
+          <article class="sw-panel" id="accountsSection">
+            <div class="sw-panel-head">
+              <h2 class="sw-panel-title">Accounts</h2>
+              <button type="button" class="sw-panel-link" command="show-modal" commandfor="newAccountDialog">+ Add</button>
+            </div>
+            {% if accounts %}
+              <div style="display:flex; flex-direction:column;">
+                {% for account in accounts %}
+                  <div style="padding:12px 0; border-bottom:1px solid var(--sw-divider);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                      <div>
+                        <div style="font-size:0.88rem; font-weight:600; color:var(--sw-text-1);">{{ account.name }}</div>
+                        <div style="font-size:0.75rem; color:var(--sw-text-3);">{{ account_type_labels.get(account.account_type, account.account_type) }}</div>
+                      </div>
+                      <div class="tabular" style="font-size:0.92rem; font-weight:700; color:var(--sw-text-1);">
+                        SAR {{ "%.2f"|format(account.balance) }}
+                      </div>
+                    </div>
+                    <details class="sw-details">
+                      <summary>Edit</summary>
+                      <div class="sw-details-body">
+                        <form action="{{ url_for('update_account', account_id=account.id) }}" method="POST" style="display:flex; flex-direction:column; gap:10px;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <div class="sw-field">
+                            <label class="sw-label">Name</label>
+                            <input class="sw-input" type="text" name="name" value="{{ account.name }}" required maxlength="60">
+                          </div>
+                          <div class="sw-form-row">
+                            <div class="sw-field">
+                              <label class="sw-label">Type</label>
+                              <select class="sw-select" name="account_type">
+                                {% for t_key, t_lbl in account_type_labels.items() %}
+                                  <option value="{{ t_key }}" {% if account.account_type == t_key %}selected{% endif %}>{{ t_lbl }}</option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                            <div class="sw-field">
+                              <label class="sw-label">Opening Balance</label>
+                              <input class="sw-input tabular" type="number" step="0.01" name="opening_balance" value="{{ '%.2f'|format(account.opening_balance_cents / 100) }}" required>
+                            </div>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; gap:8px;">
+                            <button type="submit" class="sw-btn sw-btn-primary sw-btn-sm">Save</button>
+                            <button type="submit" form="del-acct-{{ account.id }}" class="sw-btn sw-btn-danger sw-btn-sm">Delete</button>
+                          </div>
+                        </form>
+                        <form id="del-acct-{{ account.id }}" action="{{ url_for('delete_account', account_id=account.id) }}" method="POST" style="display:none;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        </form>
+                      </div>
+                    </details>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div style="padding:20px 0; text-align:center; color:var(--sw-text-3); font-size:0.84rem;">No accounts added yet.</div>
+            {% endif %}
+          </article>
 
-            if (type === 'expense') {
-                expBtn.className = 'active expense';
-                incBtn.className = '';
-                amtInput.placeholder = '-50';
-                if (amtInput.value && parseFloat(amtInput.value) > 0) {
-                    amtInput.value = '-' + Math.abs(parseFloat(amtInput.value));
-                }
-            } else {
-                incBtn.className = 'active income';
-                expBtn.className = '';
-                amtInput.placeholder = '500';
-                if (amtInput.value && parseFloat(amtInput.value) < 0) {
-                    amtInput.value = Math.abs(parseFloat(amtInput.value));
-                }
+          <article class="sw-panel" id="goalsSection">
+            <div class="sw-panel-head">
+              <h2 class="sw-panel-title">Savings Goals</h2>
+              <button type="button" class="sw-panel-link" command="show-modal" commandfor="newGoalDialog">+ Add</button>
+            </div>
+            {% if goals %}
+              <div style="display:flex; flex-direction:column; gap:16px;">
+                {% for g in goals %}
+                  {% set g_ratio = (g.current_amount / g.target_amount * 100) if g.target_amount else 0 %}
+                  {% set g_left = [0, g.target_amount - g.current_amount]|max %}
+                  <div style="padding-bottom:14px; border-bottom:1px solid var(--sw-divider);">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px;">
+                      <span style="font-size:0.88rem; font-weight:600; color:var(--sw-text-1);">{{ g.name }}</span>
+                      <span class="sw-goal-left tabular">SAR {{ "%.0f"|format(g_left) }} left</span>
+                    </div>
+                    <div class="sw-progress-track" style="margin-bottom:6px;">
+                      <div class="sw-progress-fill goal" style="width:{{ [g_ratio, 100]|min }}%;"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:var(--sw-text-3);" class="tabular">
+                      <span>SAR {{ "%.0f"|format(g.current_amount) }} / {{ "%.0f"|format(g.target_amount) }}</span>
+                      {% if g.target_date %}<span>{{ g.target_date }}</span>{% endif %}
+                    </div>
+                    <details class="sw-details">
+                      <summary>Contribute / Edit</summary>
+                      <div class="sw-details-body">
+                        <form action="{{ url_for('add_goal_contribution', goal_id=g.id) }}" method="POST" style="display:flex; gap:8px;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input class="sw-input tabular" type="number" step="0.01" min="0.01" name="amount" placeholder="Deposit SAR" required>
+                          <button type="submit" class="sw-btn sw-btn-primary sw-btn-sm">+ Deposit</button>
+                        </form>
+                        <form action="{{ url_for('update_goal', goal_id=g.id) }}" method="POST" style="display:flex; flex-direction:column; gap:10px; padding-top:8px; border-top:1px solid var(--sw-divider);">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <div class="sw-field">
+                            <label class="sw-label">Name</label>
+                            <input class="sw-input" type="text" name="name" value="{{ g.name }}" required maxlength="80">
+                          </div>
+                          <div class="sw-form-row">
+                            <div class="sw-field">
+                              <label class="sw-label">Target (SAR)</label>
+                              <input class="sw-input tabular" type="number" step="0.01" min="0.01" name="target_amount" value="{{ g.target_amount }}" required>
+                            </div>
+                            <div class="sw-field">
+                              <label class="sw-label">Target Date</label>
+                              <input class="sw-input" type="date" name="target_date" value="{{ g.target_date or '' }}">
+                            </div>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; gap:8px;">
+                            <button type="submit" class="sw-btn sw-btn-primary sw-btn-sm">Save</button>
+                            <button type="submit" form="del-goal-{{ g.id }}" class="sw-btn sw-btn-danger sw-btn-sm">Delete</button>
+                          </div>
+                        </form>
+                        <form id="del-goal-{{ g.id }}" action="{{ url_for('delete_goal', goal_id=g.id) }}" method="POST" style="display:none;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        </form>
+                      </div>
+                    </details>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div style="padding:20px 0; text-align:center; color:var(--sw-text-3); font-size:0.84rem;">No savings goals yet.</div>
+            {% endif %}
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  {# Native Modal Slide-Over Drawers with closedby="any" #}
+  <dialog id="addTxDialog" class="sw-drawer" closedby="any" aria-labelledby="addTxDialogTitle">
+    <div class="sw-drawer-head">
+      <h1 id="addTxDialogTitle" class="sw-drawer-title">New Transaction</h1>
+      <button type="button" class="sw-drawer-close" command="close" commandfor="addTxDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="sw-drawer-body">
+      <div class="sw-type-switch" role="group" aria-label="Transaction type">
+        <button type="button" id="segExpense" class="sw-type-btn active expense" onclick="setTxType('expense')">Expense</button>
+        <button type="button" id="segIncome" class="sw-type-btn" onclick="setTxType('income')">Income</button>
+      </div>
+      <form method="POST" action="{{ url_for('dashboard') }}" id="txForm" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="sw-field">
+          <label for="description" class="sw-label">Description</label>
+          <input id="description" class="sw-input" type="text" name="description" placeholder="Merchant or source" required maxlength="120" autofocus>
+        </div>
+        <div class="sw-form-row">
+          <div class="sw-field">
+            <label for="amount" class="sw-label">Amount (SAR)</label>
+            <input id="amount" class="sw-input tabular" type="number" step="0.01" name="amount" placeholder="-50" required>
+          </div>
+          <div class="sw-field">
+            <label for="transaction_date" class="sw-label">Date</label>
+            <input id="transaction_date" class="sw-input" type="date" name="transaction_date" value="{{ today }}" required>
+          </div>
+        </div>
+        <div class="sw-form-row">
+          <div class="sw-field">
+            <label for="account_id" class="sw-label">Account</label>
+            <select id="account_id" class="sw-select" name="account_id">
+              <option value="">No account</option>
+              {% for account in accounts %}
+                <option value="{{ account.id }}">{{ account.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sw-field">
+            <label for="category" class="sw-label">Category</label>
+            <select id="category" class="sw-select" name="category">
+              <option value="auto">Auto-detect</option>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ category_labels[cat] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px; margin-top:6px;">Save</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="importCsvDialog" class="sw-drawer" closedby="any" aria-labelledby="importCsvTitle">
+    <div class="sw-drawer-head">
+      <h1 id="importCsvTitle" class="sw-drawer-title">Import Bank Statement</h1>
+      <button type="button" class="sw-drawer-close" command="close" commandfor="importCsvDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="sw-drawer-body">
+      <form action="{{ url_for('preview_csv_import') }}" method="POST" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:16px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="sw-dropzone">
+          <input id="statement" type="file" name="statement" accept=".csv,text/csv" required onchange="document.getElementById('dropzoneLabel').textContent = this.files[0] ? this.files[0].name : 'Choose CSV file'">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--sw-accent-ink); margin-bottom:8px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <div id="dropzoneLabel" style="font-size:0.88rem; font-weight:600; color:var(--sw-text-1);">Drop CSV file or click to browse</div>
+        </div>
+        <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px;">Preview Import</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="newAccountDialog" class="sw-drawer" closedby="any" aria-labelledby="newAccountTitle">
+    <div class="sw-drawer-head">
+      <h1 id="newAccountTitle" class="sw-drawer-title">New Account</h1>
+      <button type="button" class="sw-drawer-close" command="close" commandfor="newAccountDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="sw-drawer-body">
+      <form action="{{ url_for('add_account') }}" method="POST" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="sw-field">
+          <label class="sw-label">Account Name</label>
+          <input class="sw-input" type="text" name="name" placeholder="Al Rajhi Checking" required maxlength="60" autofocus>
+        </div>
+        <div class="sw-form-row">
+          <div class="sw-field">
+            <label class="sw-label">Type</label>
+            <select class="sw-select" name="account_type">
+              <option value="checking">Checking</option>
+              <option value="savings">Savings</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+          <div class="sw-field">
+            <label class="sw-label">Opening Balance</label>
+            <input class="sw-input tabular" type="number" step="0.01" name="opening_balance" value="0">
+          </div>
+        </div>
+        <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px;">Save Account</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="newBudgetDialog" class="sw-drawer" closedby="any" aria-labelledby="newBudgetTitle">
+    <div class="sw-drawer-head">
+      <h1 id="newBudgetTitle" class="sw-drawer-title">Monthly Budget</h1>
+      <button type="button" class="sw-drawer-close" command="close" commandfor="newBudgetDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="sw-drawer-body">
+      <form action="{{ url_for('save_budget') }}" method="POST" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="period_start" value="{{ month_start }}">
+        <div class="sw-field">
+          <label class="sw-label">Category</label>
+          <select class="sw-select" name="category">
+            {% for cat in categories %}
+              <option value="{{ cat }}">{{ category_labels[cat] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sw-field">
+          <label class="sw-label">Monthly Limit (SAR)</label>
+          <input class="sw-input tabular" type="number" step="0.01" min="0.01" name="amount" placeholder="1000" required autofocus>
+        </div>
+        <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px;">Save Budget</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="newGoalDialog" class="sw-drawer" closedby="any" aria-labelledby="newGoalTitle">
+    <div class="sw-drawer-head">
+      <h1 id="newGoalTitle" class="sw-drawer-title">Savings Goal</h1>
+      <button type="button" class="sw-drawer-close" command="close" commandfor="newGoalDialog" aria-label="Close">✕</button>
+    </div>
+    <div class="sw-drawer-body">
+      <form action="{{ url_for('add_goal') }}" method="POST" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="sw-field">
+          <label class="sw-label">Goal Name</label>
+          <input class="sw-input" type="text" name="name" placeholder="Emergency Fund" required maxlength="80" autofocus>
+        </div>
+        <div class="sw-form-row">
+          <div class="sw-field">
+            <label class="sw-label">Target (SAR)</label>
+            <input class="sw-input tabular" type="number" step="0.01" min="0.01" name="target_amount" placeholder="60000" required>
+          </div>
+          <div class="sw-field">
+            <label class="sw-label">Saved So Far</label>
+            <input class="sw-input tabular" type="number" step="0.01" min="0" name="current_amount" value="0">
+          </div>
+        </div>
+        <div class="sw-field">
+          <label class="sw-label">Target Date</label>
+          <input class="sw-input" type="date" name="target_date">
+        </div>
+        <button type="submit" class="sw-btn sw-btn-primary" style="width:100%; padding:11px;">Save Goal</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    let currentTxType = 'expense';
+    function setTxType(type) {
+      currentTxType = type;
+      const expBtn = document.getElementById('segExpense');
+      const incBtn = document.getElementById('segIncome');
+      const amtInput = document.getElementById('amount');
+      if (!expBtn || !incBtn || !amtInput) return;
+      if (type === 'expense') {
+        expBtn.className = 'sw-type-btn active expense';
+        incBtn.className = 'sw-type-btn';
+        amtInput.placeholder = '-50';
+        if (amtInput.value && parseFloat(amtInput.value) > 0) amtInput.value = -Math.abs(parseFloat(amtInput.value));
+      } else {
+        incBtn.className = 'sw-type-btn active income';
+        expBtn.className = 'sw-type-btn';
+        amtInput.placeholder = '500';
+        if (amtInput.value && parseFloat(amtInput.value) < 0) amtInput.value = Math.abs(parseFloat(amtInput.value));
+      }
+    }
+
+    document.getElementById('txForm')?.addEventListener('submit', function () {
+      const amtInput = document.getElementById('amount');
+      const val = parseFloat(amtInput.value);
+      if (!Number.isNaN(val) && val !== 0) {
+        if (currentTxType === 'expense' && val > 0) amtInput.value = -Math.abs(val);
+        if (currentTxType === 'income' && val < 0) amtInput.value = Math.abs(val);
+      }
+    });
+
+    function syncWithBank() {
+      const btn = document.getElementById('syncBtn');
+      if (!btn) return;
+      btn.disabled = true;
+      fetch('/api/sync-bank', { method: 'POST', headers: { 'X-CSRF-Token': '{{ csrf_token() }}' } })
+        .then(() => window.location.reload())
+        .catch(() => { btn.disabled = false; });
+    }
+
+    let currentFilter = 'all';
+    let showAllTx = false;
+    const TX_PAGE_LIMIT = 8;
+
+    function filterTransactions(type) {
+      currentFilter = type;
+      ['filterAll', 'filterExpense', 'filterIncome'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+      if (type === 'all') document.getElementById('filterAll')?.classList.add('active');
+      if (type === 'expense') document.getElementById('filterExpense')?.classList.add('active');
+      if (type === 'income') document.getElementById('filterIncome')?.classList.add('active');
+      applyTxVisibility();
+    }
+
+    function searchTransactions(query) {
+      applyTxVisibility(query.trim().toLowerCase());
+    }
+
+    function toggleShowAllTransactions() {
+      showAllTx = !showAllTx;
+      applyTxVisibility();
+    }
+
+    function applyTxVisibility(searchQuery) {
+      const items = Array.from(document.querySelectorAll('.tx-item'));
+      const val = typeof searchQuery === 'string'
+        ? searchQuery
+        : (document.getElementById('txSearchInput')?.value.trim().toLowerCase() || '');
+      const matching = items.filter(item => {
+        const t = item.getAttribute('data-type');
+        const d = item.getAttribute('data-desc') || '';
+        const c = item.getAttribute('data-cat') || '';
+        return (currentFilter === 'all' || t === currentFilter) && (!val || d.includes(val) || c.includes(val));
+      });
+      items.forEach(item => { item.style.display = 'none'; });
+      const limit = (val !== '' || showAllTx) ? matching.length : TX_PAGE_LIMIT;
+      matching.slice(0, limit).forEach(item => { item.style.display = 'flex'; });
+
+      const noMsg = document.getElementById('noFilterTxMsg');
+      if (noMsg) noMsg.style.display = (items.length > 0 && matching.length === 0) ? 'block' : 'none';
+
+      const bar = document.getElementById('txPaginationBar');
+      const info = document.getElementById('txPaginationInfo');
+      const btn = document.getElementById('txExpandBtn');
+      if (bar && info && btn) {
+        if (matching.length <= TX_PAGE_LIMIT || val !== '') {
+          bar.style.display = 'none';
+        } else {
+          bar.style.display = 'flex';
+          info.textContent = showAllTx ? `Showing all ${matching.length}` : `Showing ${TX_PAGE_LIMIT} of ${matching.length}`;
+          btn.textContent = showAllTx ? 'Show less' : `Show all (${matching.length - TX_PAGE_LIMIT} more)`;
+        }
+      }
+    }
+
+    // Promo 4 Grouped Cashflow Bar Chart
+    const cashflowSeries = {{ cashflow_series | tojson }};
+    let activeCfRange = '6M';
+    let cashflowChart = null;
+
+    function getThemeTokens() {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      return isLight
+        ? {
+            inc: '#8252A3',
+            incMuted: 'rgba(130, 82, 163, 0.72)',
+            expMuted: '#D8D1E0',
+            expHi: '#B8902E',
+            text: '#6F6680',
+            grid: 'rgba(23, 18, 32, 0.08)',
+            tipBg: '#171220',
+            tipBorder: '#3A2D4D',
+          }
+        : {
+            inc: '#A87BC7',
+            incMuted: 'rgba(168, 123, 199, 0.72)',
+            expMuted: '#3C3050',
+            expHi: '#D6B25E',
+            text: '#ACA4B8',
+            grid: 'rgba(255, 255, 255, 0.07)',
+            tipBg: '#241D30',
+            tipBorder: '#413457',
+          };
+    }
+
+    function renderCashflowChart() {
+      const canvas = document.getElementById('cashflowChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const pts = cashflowSeries[activeCfRange] || [];
+      const tok = getThemeTokens();
+      if (cashflowChart) cashflowChart.destroy();
+      cashflowChart = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: pts.map(p => p.label),
+          datasets: [
+            {
+              label: 'Income',
+              data: pts.map(p => p.income),
+              backgroundColor: pts.map(p => p.highlight ? tok.inc : tok.incMuted),
+              borderRadius: { topLeft: 6, topRight: 6 },
+              barPercentage: 0.72,
+              categoryPercentage: 0.56,
+            },
+            {
+              label: 'Expenses',
+              data: pts.map(p => p.expenses),
+              backgroundColor: pts.map(p => p.highlight ? tok.expHi : tok.expMuted),
+              borderRadius: { topLeft: 6, topRight: 6 },
+              barPercentage: 0.72,
+              categoryPercentage: 0.56,
             }
-        }
-
-        // Toggle Drawer helper
-        function toggleDrawer(drawerId) {
-            const el = document.getElementById(drawerId);
-            if (el) {
-                el.style.display = el.style.display === 'none' ? 'block' : 'none';
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tok.tipBg,
+              borderColor: tok.tipBorder,
+              borderWidth: 1,
+              titleColor: '#F5F2F8',
+              bodyColor: '#F5F2F8',
+              padding: 10,
+              callbacks: {
+                label: ctx => ` ${ctx.dataset.label}: SAR ${Number(ctx.raw).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+              }
             }
-        }
-
-        // Dropzone file select handler
-        function handleFileSelect(input) {
-            const label = document.getElementById('dropzoneLabel');
-            if (input.files && input.files[0]) {
-                label.textContent = 'Selected: ' + input.files[0].name;
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: tok.text, font: { size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: tok.grid },
+              ticks: {
+                color: tok.text,
+                font: { size: 11 },
+                callback: v => v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v
+              }
             }
+          }
         }
+      });
+    }
 
-        // Bank Sync with Loading State
-        function syncWithBank() {
-            const button = document.getElementById('syncBtn');
-            if (!button) return;
-            const originalContent = button.innerHTML;
-            button.innerHTML = '<span>Adding data...</span>';
-            button.disabled = true;
-            fetch('/api/sync-bank', {
-                method: 'POST',
-                headers: { 'X-CSRF-Token': '{{ csrf_token() }}' }
-            })
-            .then(response => response.json())
-            .then(() => window.location.reload())
-            .catch(() => {
-                button.innerHTML = '<span>Sync failed, try again</span>';
-                button.disabled = false;
-                setTimeout(() => { button.innerHTML = originalContent; }, 3000);
-            });
-        }
+    function setCashflowRange(range, btn) {
+      activeCfRange = range;
+      document.querySelectorAll('[data-cf-range]').forEach(el => el.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderCashflowChart();
+    }
 
-        // Client-side instant filter and pagination for transactions
-        let currentFilter = 'all';
-        let showAllTx = false;
-        const TX_PAGE_LIMIT = 8;
-
-        function filterTransactions(type) {
-            currentFilter = type;
-            ['filterAll', 'filterExpense', 'filterIncome'].forEach(id => {
-                const btn = document.getElementById(id);
-                if (btn) btn.classList.remove('active');
-            });
-            if (type === 'all' && document.getElementById('filterAll')) document.getElementById('filterAll').classList.add('active');
-            if (type === 'expense' && document.getElementById('filterExpense')) document.getElementById('filterExpense').classList.add('active');
-            if (type === 'income' && document.getElementById('filterIncome')) document.getElementById('filterIncome').classList.add('active');
-            applyTxVisibility();
-        }
-
-        function searchTransactions(query) {
-            applyTxVisibility(query.trim().toLowerCase());
-        }
-
-        function toggleShowAllTransactions() {
-            showAllTx = !showAllTx;
-            applyTxVisibility();
-            if (!showAllTx) {
-                const viewport = document.querySelector('.tx-scroll-viewport');
-                if (viewport) viewport.scrollTop = 0;
-            }
-        }
-
-        function applyTxVisibility(searchQuery = '') {
-            const items = Array.from(document.querySelectorAll('.tx-item'));
-            const searchVal = searchQuery !== '' ? searchQuery : (document.getElementById('txSearchInput')?.value.trim().toLowerCase() || '');
-            const matchingItems = [];
-
-            items.forEach(item => {
-                const itemType = item.getAttribute('data-type');
-                const itemDesc = item.getAttribute('data-desc') || '';
-                const itemCat = item.getAttribute('data-cat') || '';
-
-                const matchesType = (currentFilter === 'all') || (itemType === currentFilter);
-                const matchesSearch = !searchVal || itemDesc.includes(searchVal) || itemCat.includes(searchVal);
-
-                if (matchesType && matchesSearch) {
-                    matchingItems.push(item);
-                } else {
-                    item.style.display = 'none';
-                }
-            });
-
-            // If searching or showAllTx is active, display all matching items; otherwise limit to TX_PAGE_LIMIT
-            const effectiveLimit = (searchVal !== '' || showAllTx) ? matchingItems.length : TX_PAGE_LIMIT;
-            matchingItems.forEach((item, index) => {
-                if (index < effectiveLimit) {
-                    item.style.display = 'flex';
-                } else {
-                    item.style.display = 'none';
-                }
-            });
-
-            // Handle empty search feedback
-            const noFilterMsg = document.getElementById('noFilterTxMsg');
-            if (noFilterMsg) {
-                if (items.length > 0 && matchingItems.length === 0) {
-                    noFilterMsg.style.display = 'block';
-                } else {
-                    noFilterMsg.style.display = 'none';
-                }
-            }
-
-            // Update pagination / expand bar
-            const paginationBar = document.getElementById('txPaginationBar');
-            const paginationInfo = document.getElementById('txPaginationInfo');
-            const expandBtn = document.getElementById('txExpandBtn');
-            const expandText = document.getElementById('txExpandText');
-
-            if (paginationBar && paginationInfo && expandBtn && expandText) {
-                const total = matchingItems.length;
-                if (total <= TX_PAGE_LIMIT || searchVal !== '') {
-                    paginationBar.style.display = 'none';
-                } else {
-                    paginationBar.style.display = 'flex';
-                    if (!showAllTx) {
-                        paginationInfo.textContent = `Showing ${TX_PAGE_LIMIT} of ${total} transactions`;
-                        expandText.textContent = `Show All Transactions (${total - TX_PAGE_LIMIT} more)`;
-                        expandBtn.classList.remove('expanded');
-                    } else {
-                        paginationInfo.textContent = `Showing all ${total} transactions`;
-                        expandText.textContent = `Show Less (Recent ${TX_PAGE_LIMIT})`;
-                        expandBtn.classList.add('expanded');
-                    }
-                }
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            applyTxVisibility();
-        });
-
-        // Chart.js initialization
-        const chartData = {{ chart_data | tojson }};
-        const labels = Object.keys(chartData);
-        if (labels.length) {
-            const chartColors = ['#0071e3', '#34c759', '#ff9500', '#af52de', '#ff2d55', '#5856d6', '#30b0c7'];
-            const ctx = document.getElementById('expenseChart');
-            if (ctx) {
-                new Chart(ctx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            data: Object.values(chartData),
-                            backgroundColor: chartColors.slice(0, labels.length),
-                            borderWidth: 2,
-                            borderColor: '#ffffff',
-                            borderRadius: 6
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        cutout: '74%',
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                padding: 12,
-                                boxPadding: 6,
-                                usePointStyle: true,
-                                callbacks: {
-                                    label: function(context) {
-                                        return ' ' + context.label + ': ' + Number(context.raw).toLocaleString('en-US', {minimumFractionDigits:2}) + ' SAR';
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-
-                // Build modern custom interactive legend pills
-                const legendContainer = document.getElementById('categoryLegend');
-                if (legendContainer) {
-                    labels.forEach((label, idx) => {
-                        const pill = document.createElement('span');
-                        pill.className = 'category-legend-pill';
-                        pill.innerHTML = `<span class="category-legend-dot" style="background:${chartColors[idx % chartColors.length]}"></span>${label} · ${Number(chartData[label]).toLocaleString('en-US', {maximumFractionDigits:0})} SAR`;
-                        legendContainer.appendChild(pill);
-                    });
-                }
-            }
-        }
-    </script>
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTxVisibility();
+      renderCashflowChart();
+    });
+    document.addEventListener('sw:themechange', () => {
+      setTimeout(renderCashflowChart, 20);
+    });
+  </script>
 </body>
 </html>

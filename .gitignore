@@ -37,3 +37,6 @@ Thumbs.db
 
 # AI agent caches
 .agents/
+
+# Large rendered video exports (keep local only)
+*.mp4

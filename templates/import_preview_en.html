@@ -1,143 +1,90 @@
+{% import '_shell.html' as ui with context %}
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Wealth | Import Preview</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/apple-design.css') }}">
-    <style>
-        .counts {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin: 20px 0;
-        }
-        .count {
-            padding: 10px 18px;
-            background: var(--apple-inset);
-            border-radius: var(--radius-pill);
-            font-weight: 600;
-            font-size: 0.9rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .count.good {
-            color: var(--apple-green-text);
-            background: var(--apple-green-soft);
-            border: 1px solid rgba(52, 199, 89, 0.2);
-        }
-        .count.bad {
-            color: var(--apple-red-text);
-            background: var(--apple-red-soft);
-            border: 1px solid rgba(255, 59, 48, 0.2);
-        }
-        tr.invalid {
-            background-color: rgba(255, 59, 48, 0.05);
-        }
-        tr.duplicate {
-            background-color: rgba(255, 149, 0, 0.05);
-        }
-        .status-cell {
-            font-weight: 600;
-        }
-        .actions-bar {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-top: 24px;
-            align-items: center;
-        }
-    </style>
+  {{ ui.head_assets('Smart Wealth | Import Preview') }}
 </head>
 <body>
-    <header class="apple-navbar">
-        <div class="apple-navbar-inner">
-            <a href="{{ url_for('dashboard') }}" class="apple-brand">
-                <div class="apple-brand-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="17 8 12 3 7 8"></polyline>
-                        <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg>
-                </div>
-                <span>Smart Wealth</span>
-            </a>
-            <nav class="apple-nav-group">
-                <a class="apple-nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a class="apple-nav-link" href="{{ url_for('credit_score') }}">Shariah Credit Score</a>
-                <a class="apple-nav-link" href="{{ url_for('ai_insights') }}">AI insights</a>
-                <a class="apple-nav-link" href="{{ url_for('insights') }}">Financial insights</a>
-                <a class="apple-nav-link" href="{{ url_for('monthly_report') }}">Monthly report</a>
-            </nav>
-            <div class="apple-nav-actions">
-                <form action="{{ url_for('set_language', language='ar') }}" method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="apple-btn apple-btn-secondary apple-btn-sm" type="submit">العربية</button>
-                </form>
-                <a class="apple-btn apple-btn-secondary apple-btn-sm" href="{{ url_for('dashboard') }}">Dashboard</a>
-            </div>
+  {{ ui.mobile_chrome('dashboard', 'en') }}
+
+  <div class="sw-app">
+    {{ ui.sidebar('dashboard', 'en') }}
+
+    <div class="sw-main">
+      <header class="sw-topbar">
+        <div class="sw-topbar-left">
+          <h1 class="sw-page-title">Import Preview</h1>
+          <span class="sw-period-pill">{{ batch.filename }}</span>
         </div>
-    </header>
+        <div class="sw-topbar-actions">
+          <a href="{{ url_for('dashboard') }}" class="sw-btn sw-btn-secondary">Cancel</a>
+          {% if batch.status == 'pending' and importable_count %}
+            <form action="{{ url_for('confirm_csv_import', batch_id=batch.id) }}" method="POST" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="sw-btn sw-btn-primary">Import {{ importable_count }} rows</button>
+            </form>
+          {% endif %}
+        </div>
+      </header>
 
-    <main class="apple-container">
-        <section class="apple-card">
-            <span class="apple-sublabel">File Preview</span>
-            <h1 class="apple-title-hero" style="font-size:1.8rem;">Bank statement import preview</h1>
-            <p class="apple-muted">File: <strong>{{ batch.filename }}</strong>. Nothing is imported until you confirm.</p>
-
-            <div class="counts">
-                <span class="count">Total rows: {{ batch.total_rows }}</span>
-                <span class="count good">Ready: {{ importable_count }}</span>
-                <span class="count bad">Invalid: {{ batch.invalid_count }}</span>
-                <span class="count">Duplicates: {{ batch.skipped_count }}</span>
-            </div>
-
-            <div class="apple-table-wrap">
-                <table class="apple-table">
-                    <thead>
-                        <tr>
-                            <th>Row</th>
-                            <th>Date</th>
-                            <th>Description</th>
-                            <th>Amount</th>
-                            <th>External ID</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in rows %}
-                        <tr class="{% if row.error %}invalid{% elif row.is_duplicate %}duplicate{% endif %}">
-                            <td>{{ row.row_number }}</td>
-                            <td>{{ row.transaction_date or '—' }}</td>
-                            <td><strong>{{ row.description or '—' }}</strong></td>
-                            <td class="currency-val">{% if row.amount is not none %}{{ '%.2f'|format(row.amount) }} SAR{% else %}—{% endif %}</td>
-                            <td><span style="font-family:monospace; font-size:0.85rem; color:var(--apple-label-secondary);">{{ row.external_id or '—' }}</span></td>
-                            <td class="status-cell">
-                                {% if row.error %}
-                                    <span class="apple-chip apple-chip-red">{{ row.error }}</span>
-                                {% elif row.is_duplicate %}
-                                    <span class="apple-chip apple-chip-orange">Duplicate — will be skipped</span>
-                                {% else %}
-                                    <span class="apple-chip apple-chip-green">Ready</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="actions-bar">
-                {% if batch.status == 'pending' and importable_count %}
-                <form action="{{ url_for('confirm_csv_import', batch_id=batch.id) }}" method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="apple-btn apple-btn-primary" type="submit">Import {{ importable_count }} transactions</button>
-                </form>
-                {% endif %}
-                <a class="apple-btn apple-btn-secondary" href="{{ url_for('dashboard') }}">Cancel and return to dashboard</a>
-            </div>
+      <main class="sw-content">
+        <section class="sw-kpi-grid">
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Total rows</span>
+            <div class="sw-kpi-value tabular">{{ batch.total_rows }}</div>
+          </article>
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Ready</span>
+            <div class="sw-kpi-value tabular" style="color:var(--sw-pos);">{{ importable_count }}</div>
+          </article>
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Invalid</span>
+            <div class="sw-kpi-value tabular" style="color:var(--sw-neg);">{{ batch.invalid_count }}</div>
+          </article>
+          <article class="sw-kpi-card">
+            <span class="sw-kpi-label">Duplicates</span>
+            <div class="sw-kpi-value tabular" style="color:var(--sw-warn);">{{ batch.skipped_count }}</div>
+          </article>
         </section>
-    </main>
+
+        <section class="sw-panel">
+          <div class="sw-table-wrap">
+            <table class="sw-table">
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Amount</th>
+                  <th>External ID</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in rows %}
+                  <tr class="{% if row.error %}row-invalid{% elif row.is_duplicate %}row-duplicate{% endif %}">
+                    <td class="tabular">{{ row.row_number }}</td>
+                    <td class="tabular">{{ row.transaction_date or '—' }}</td>
+                    <td><strong>{{ row.description or '—' }}</strong></td>
+                    <td class="tabular">{% if row.amount is not none %}{{ '%.2f'|format(row.amount) }} SAR{% else %}—{% endif %}</td>
+                    <td style="font-family:monospace; font-size:0.78rem; color:var(--sw-text-3);">{{ row.external_id or '—' }}</td>
+                    <td>
+                      {% if row.error %}
+                        <span class="sw-chip sw-chip-neg">{{ row.error }}</span>
+                      {% elif row.is_duplicate %}
+                        <span class="sw-chip sw-chip-warn">Duplicate</span>
+                      {% else %}
+                        <span class="sw-chip sw-chip-pos">Ready</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 </body>
 </html>

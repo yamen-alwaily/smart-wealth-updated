@@ -185,7 +185,11 @@ def csrf_token() -> str:
 
 @app.context_processor
 def inject_csrf_token():
-    return {"csrf_token": csrf_token}
+    return {
+        "csrf_token": csrf_token,
+        "current_username": session.get("username", ""),
+        "fath_connected": bool(session.get("fath_access_token")),
+    }
 
 
 def csrf_protected(view):
@@ -228,6 +232,72 @@ def _dashboard_data(user_id: int):
     saved_amount = primary_goal["current_amount"] if primary_goal else max(balance, 0)
     progress = min((saved_amount / goal_amount) * 100, 100) if goal_amount else 0
     return transactions, balance, expenses_by_category, goal_amount, progress
+
+
+def _cashflow_series(transactions, language: str = "en") -> dict[str, list[dict[str, object]]]:
+    """Build grouped monthly income vs expense series for the Overview Cashflow chart."""
+    en_months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    ar_months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+    month_names = ar_months if language == "ar" else en_months
+
+    monthly: dict[str, dict[str, float]] = {}
+    for row in transactions:
+        raw_date = str(row["transaction_date"] or "")
+        if len(raw_date) < 7:
+            continue
+        ym = raw_date[:7]
+        bucket = monthly.setdefault(ym, {"income": 0.0, "expenses": 0.0})
+        amount = float(row["amount"])
+        if amount > 0:
+            bucket["income"] += amount
+        else:
+            bucket["expenses"] += abs(amount)
+
+    today_month = date.today().replace(day=1)
+    recent_keys: list[str] = []
+    cursor_month = today_month
+    for _ in range(6):
+        recent_keys.append(cursor_month.strftime("%Y-%m"))
+        cursor_month = (cursor_month - timedelta(days=1)).replace(day=1)
+    recent_keys.reverse()
+
+    if monthly:
+        all_sorted = sorted(monthly.keys())
+        last_6_keys = all_sorted[-6:] if len(all_sorted) >= 2 else recent_keys
+        last_12_keys = all_sorted[-12:]
+    else:
+        last_6_keys = recent_keys
+        last_12_keys = recent_keys
+        all_sorted = recent_keys
+
+    def _build_points(keys: list[str], include_year: bool = False) -> list[dict[str, object]]:
+        points = []
+        for idx, ym in enumerate(keys):
+            try:
+                year_str, month_str = ym.split("-")
+                label = month_names[int(month_str) - 1]
+                if include_year:
+                    label = f"{label} {year_str[2:]}"
+            except (ValueError, IndexError):
+                label = ym
+            vals = monthly.get(ym, {"income": 0.0, "expenses": 0.0})
+            inc = round(vals["income"], 2)
+            exp = round(vals["expenses"], 2)
+            points.append({
+                "key": ym,
+                "label": label,
+                "income": inc,
+                "expenses": exp,
+                "net": round(inc - exp, 2),
+                "highlight": idx == len(keys) - 1,
+            })
+        return points
+
+    return {
+        "6M": _build_points(last_6_keys),
+        "1Y": _build_points(last_12_keys, include_year=len(last_12_keys) > 6),
+        "All": _build_points(all_sorted, include_year=len(all_sorted) > 6),
+    }
 
 
 def _finance_management_data(user_id: int):
@@ -480,15 +550,45 @@ def dashboard():
     transactions, balance, chart_data, goal, progress = _dashboard_data(user_id)
     accounts, budgets, goals, month_start, monthly_summary, budget_warnings = _finance_management_data(user_id)
     language = session.get("language", "ar")
+    shariah_score = compute_shariah_credit_score(user_id=user_id)
+    cashflow_series = _cashflow_series(transactions, language)
+    primary_goal = goals[0] if goals else None
+    goal_saved = primary_goal["current_amount"] if primary_goal else max(balance, 0.0)
+    goal_remaining = max(0.0, goal - goal_saved)
+    primary_goal_name = (
+        primary_goal["name"]
+        if primary_goal
+        else ("صندوق الطوارئ" if language == "ar" else "Emergency Fund")
+    )
+    en_full_months = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ]
+    ar_full_months = [
+        "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+    ]
+    today_obj = date.today()
+    period_label = (
+        f"{ar_full_months[today_obj.month - 1]} {today_obj.year}"
+        if language == "ar"
+        else f"{en_full_months[today_obj.month - 1]} {today_obj.year}"
+    )
     return render_template(
         "index_en.html" if language == "en" else "index.html",
         balance=balance,
         goal=goal,
+        goal_saved=goal_saved,
+        goal_remaining=goal_remaining,
+        primary_goal_name=primary_goal_name,
         progress=progress,
         transactions=transactions,
         chart_data=chart_data,
+        cashflow_series=cashflow_series,
+        shariah_score=shariah_score,
+        period_label=period_label,
         username=session["username"],
-        today=date.today().isoformat(),
+        today=today_obj.isoformat(),
         accounts=accounts,
         budgets=budgets,
         goals=goals,
